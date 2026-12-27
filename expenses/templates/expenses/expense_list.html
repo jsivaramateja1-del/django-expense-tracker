@@ -76,6 +76,23 @@
   </div>
 </section>
 
+<section class="wrap" style="padding-top:24px" aria-label="Balance">
+  <div class="panel balance-panel">
+    <div class="b-cell">
+      <div class="lbl" data-i18n="tIncome">Income</div>
+      <div class="val">{{ income_total_str }}</div>
+    </div>
+    <div class="b-cell">
+      <div class="lbl" data-i18n="tExpenses">Expenses</div>
+      <div class="val">{{ expense_total_str }}</div>
+    </div>
+    <div class="b-cell">
+      <div class="lbl" data-i18n="tBalance">Balance</div>
+      <div class="val {% if balance_negative %}bal-neg{% else %}bal-pos{% endif %}">{{ balance_str }}</div>
+    </div>
+  </div>
+</section>
+
 <section class="sec wrap" aria-label="Where the money went">
   <div class="sec-head">
     <h2 data-i18n="whereTitle">Paisal ekkadiki poyayi?</h2>
@@ -93,6 +110,22 @@
       <div class="pct" data-pct="{{ c.pct }}">{{ c.pct }}% ee nela di</div>
     </div>
     {% endfor %}
+  </div>
+</section>
+
+<section class="sec wrap" aria-label="Category summary">
+  <div class="panel">
+    <h3><span data-i18n="catSummary">Category summary</span> · <span data-i18n="totalWord">Total</span>: {{ total_str }}</h3>
+    <table class="cat-table">
+      <thead><tr><th>Category</th><th>Total</th><th>Count</th></tr></thead>
+      <tbody>
+      {% for c in by_category %}
+        <tr><td>{{ c.category }}</td><td>₹{{ c.total|floatformat:2 }}</td><td>{{ c.n }}</td></tr>
+      {% empty %}
+        <tr><td colspan="3">No expenses yet</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
   </div>
 </section>
 

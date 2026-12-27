@@ -2,7 +2,7 @@ import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import Count, Max, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.views import View
@@ -137,8 +137,21 @@ def expense_list(request):
 
         })
 
+    expense_total = Expense.objects.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    income_total = Income.objects.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    balance = income_total - expense_total
+    by_category = (Expense.objects.values("category")
+                   .annotate(total=Sum("amount"), n=Count("id"))
+                   .order_by("-total"))
+
     ctx = _summary()
     ctx.update({
+        "total_str": inr(expense_total),
+        "by_category": by_category,
+        "income_total_str": inr(income_total),
+        "expense_total_str": inr(expense_total),
+        "balance_str": inr(balance),
+        "balance_negative": balance < 0,
         "expenses": expenses,
         "shown_count": len(expenses),
         "total_count": Expense.objects.count(),
@@ -197,6 +210,52 @@ def budgets(request):
             "user": b.user.username,
         })
     return render(request, "expenses/budgets.html", {"budgets": rows})
+
+
+def report(request):
+    today = date.today()
+    month_exp = Expense.objects.filter(date__year=today.year, date__month=today.month)
+    month_inc = Income.objects.filter(date__year=today.year, date__month=today.month)
+
+    income_total = month_inc.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    expense_total = month_exp.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    balance = income_total - expense_total
+
+    by_category = (month_exp.values("category")
+                   .annotate(total=Sum("amount"), n=Count("id"))
+                   .order_by("-total"))
+
+    alerts = []
+    for b in Budget.objects.select_related("category"):
+        spent = month_exp.filter(category=b.category.name).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+        pct = int(round(float(spent) / float(b.limit) * 100)) if b.limit else 0
+        alerts.append({
+            "name": b.category.name,
+            "icon": b.category.icon,
+            "color": b.category.color,
+            "spent_str": inr(spent),
+            "limit_str": inr(b.limit),
+            "pct": pct,
+            "pct_clamped": min(100, pct),
+            "warn": pct >= 80 and pct < 100,
+            "over": pct >= 100,
+        })
+
+    biggest = month_exp.aggregate(m=Max("amount"))["m"] or Decimal("0")
+    days_passed = today.day
+    avg_daily = (expense_total / days_passed) if days_passed else Decimal("0")
+
+    return render(request, "expenses/report.html", {
+        "month_label": today.strftime("%B %Y"),
+        "income_total_str": inr(income_total),
+        "expense_total_str": inr(expense_total),
+        "balance_str": inr(balance),
+        "balance_negative": balance < 0,
+        "by_category": by_category,
+        "alerts": alerts,
+        "biggest_str": inr(biggest),
+        "avg_daily_str": inr(avg_daily),
+    })
 
 
 class ExpenseListView(View):

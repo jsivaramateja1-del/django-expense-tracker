@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Nela report — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2 data-i18n="reportTitle">Nela report</h2>
+    <span class="hint">{{ month_label }}</span>
+  </div>
+
+  <div class="panel balance-panel">
+    <div class="b-cell">
+      <div class="lbl" data-i18n="tIncome">Income</div>
+      <div class="val">{{ income_total_str }}</div>
+    </div>
+    <div class="b-cell">
+      <div class="lbl" data-i18n="tExpenses">Expenses</div>
+      <div class="val">{{ expense_total_str }}</div>
+    </div>
+    <div class="b-cell">
+      <div class="lbl" data-i18n="tBalance">Balance</div>
+      <div class="val {% if balance_negative %}bal-neg{% else %}bal-pos{% endif %}">{{ balance_str }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="sec wrap">
+  <div class="panel">
+    <h3 data-i18n="catSummary">Category summary</h3>
+    <table class="cat-table">
+      <thead><tr><th>Category</th><th>Total</th><th>Count</th></tr></thead>
+      <tbody>
+      {% for c in by_category %}
+        <tr><td>{{ c.category }}</td><td>₹{{ c.total|floatformat:2 }}</td><td>{{ c.n }}</td></tr>
+      {% empty %}
+        <tr><td colspan="3">No expenses this month</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec wrap">
+  <div class="panel">
+    <h3 data-i18n="budgetAlerts">Budget alerts</h3>
+    {% for a in alerts %}
+    <div class="brow {% if a.over %}is-over{% endif %}">
+      <div class="t">
+        <span>{{ a.icon }} {{ a.name }}</span>
+        <span class="mono">{{ a.spent_str }} / {{ a.limit_str }} · {{ a.pct }}%</span>
+      </div>
+      <div class="track"><span class="fill" style="background:{{ a.color }};width:{{ a.pct_clamped }}%"></span></div>
+      {% if a.over %}<div class="over">🚨 Budget daatindi — {{ a.pct }}%</div>
+      {% elif a.warn %}<div class="over">⚠️ 80% daatindi — {{ a.pct }}%</div>{% endif %}
+    </div>
+    {% empty %}
+    <div class="empty">No budgets yet — add one in admin.</div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="sec wrap">
+  <div class="panel">
+    <div class="brow">
+      <div class="t"><span data-i18n="biggest">Biggest expense</span><span class="mono">{{ biggest_str }}</span></div>
+    </div>
+    <div class="brow">
+      <div class="t"><span data-i18n="avgDaily">Avg daily spend</span><span class="mono">{{ avg_daily_str }}</span></div>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

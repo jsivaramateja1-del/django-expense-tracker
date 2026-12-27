@@ -281,6 +281,17 @@ dialog.add-dialog::backdrop{background:rgba(23,23,15,.5);}
   *,*::before,*::after{animation:none !important;transition:none !important;}
 }
 
+
+.balance-panel{display:flex;gap:28px;flex-wrap:wrap;}
+.balance-panel .b-cell{flex:1;min-width:150px;}
+.balance-panel .lbl{font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+.balance-panel .val{font-family:var(--font-display);font-weight:800;font-size:1.5rem;letter-spacing:-.02em;}
+.bal-pos{color:var(--teal);}
+.bal-neg{color:var(--coral);}
+.cat-table{width:100%;border-collapse:collapse;font-size:.92rem;}
+.cat-table th{text-align:left;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:2px solid var(--ink);}
+.cat-table td{padding:8px;border-bottom:1px solid rgba(23,23,15,.15);font-weight:600;}
+.cat-table td:nth-child(2),.cat-table td:nth-child(3){font-family:var(--font-mono);}
 </style>
 </head>
 <body>
@@ -294,6 +305,7 @@ dialog.add-dialog::backdrop{background:rgba(23,23,15,.5);}
     <nav class="nav" aria-label="Primary">
       <a class="on" href="/expenses/" data-i18n="navExpenses">Karchulu</a>
       <a href="/expenses/income/" data-i18n="navIncome">Income</a>
+      <a href="/expenses/report/" data-i18n="navReport">Report</a>
     </nav>
     <div class="actions">
       <button class="btn" id="langBtn" aria-label="Change language">English</button>
@@ -324,6 +336,10 @@ dialog.add-dialog::backdrop{background:rgba(23,23,15,.5);}
   var TEXT = {
     en: {
       langBtn: "Tenglish",
+      navReport: "Report",
+      tIncome: "Income", tExpenses: "Expenses", tBalance: "Balance",
+      catSummary: "Category summary", totalWord: "Total", reportTitle: "Monthly report",
+      budgetAlerts: "Budget alerts", biggest: "Biggest expense", avgDaily: "Avg daily spend",
       navExpenses: "Expenses", navIncome: "Income", addBtn: "Add expense",
       heroTitle: 'Know where your <span class="hl">pocket money</span> goes.',
       heroSub: "Log a chai, split a lunch, watch the month's budget — all in one tap.",
@@ -350,6 +366,10 @@ dialog.add-dialog::backdrop{background:rgba(23,23,15,.5);}
     },
     te: {
       langBtn: "English",
+      navReport: "Report",
+      tIncome: "Income", tExpenses: "Expenses", tBalance: "Balance",
+      catSummary: "Category summary", totalWord: "Total", reportTitle: "Nela report",
+      budgetAlerts: "Budget alerts", biggest: "Biggest expense", avgDaily: "Avg daily spend",
       navExpenses: "Karchulu", navIncome: "Income", addBtn: "Karchu raayi",
       heroTitle: '<span class="hl">Em sangathi mama?</span>',
       heroSub: "Nee paisal ekkadiki poyinayo chudu",
