@@ -10,7 +10,7 @@ def expense_category(request, name):
     return render(request, "expenses/expense_category.html", {"name": name})
 
 class ExpenseListView(View):
-    def get(self, response):
+    def get(self, request):
         return HttpResponse("My Expenses Page 💸 (class view)")
 class ExpenseDetailView(View):
     def get(self, request, pk):
