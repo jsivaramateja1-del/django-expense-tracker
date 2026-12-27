@@ -116,7 +116,8 @@
       <span class="exp-emo" style="background:{{ e.bg }}">{{ e.icon }}</span>
       <div class="exp-main">
         <div class="exp-note">{{ e.note|default:"—" }}</div>
-        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }}</div>
+        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }} · by {{ e.user }}{% for t in e.tags %}#{{ t }} {% endfor %}</div>
+
       </div>
       <span class="exp-amt">{{ e.amount }}</span>
       <a class="del" href="/expenses/{{ e.pk }}/" aria-label="View expense">→</a>

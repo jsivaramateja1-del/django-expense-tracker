@@ -113,7 +113,7 @@ def _summary():
 
 
 def expense_list(request):
-    qs = Expense.objects.order_by("-date")
+    qs = (Expense.objects.select_related("user").prefetch_related("tags").order_by("-date"))
     category = request.GET.get("category")
     if category:
         qs = qs.filter(category__iexact=category)
@@ -131,6 +131,9 @@ def expense_list(request):
             "amount": inr(e.amount),
             "icon": ICON.get(e.category, "💸"),
             "bg": BG.get(e.category, "var(--lime)"),
+            "user": e.user.username,
+            "tags": [t.name for t in e.tags.all()],
+
         })
 
     ctx = _summary()
