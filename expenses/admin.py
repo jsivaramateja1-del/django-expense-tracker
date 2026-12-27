@@ -1,11 +1,12 @@
 from django.contrib import admin
-from .models import Expense, Tag, Budget, Category, Income, Friend
+from .models import Budget, Category, Expense, Friend, Income, Share, Tag
 
 admin.site.register(Expense)
 admin.site.register(Tag)
 admin.site.register(Budget)
 admin.site.register(Income)
 admin.site.register(Friend)
+admin.site.register(Share)
 
 
 @admin.register(Category)

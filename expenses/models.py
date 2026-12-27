@@ -74,3 +74,13 @@ class Budget(models.Model):
 
     def __str__(self):
         return f"{self.category.name} · ₹{self.limit}"
+
+
+class Share(models.Model):
+    """One friend's part of a split expense (Day 14 Level 2)."""
+    expense = models.ForeignKey(Expense, on_delete=models.CASCADE)
+    friend = models.ForeignKey(Friend, on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+
+    def __str__(self):
+        return f"{self.friend.name} · ₹{self.amount}"
