@@ -1,0 +1,130 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Paisal Eda?{% endblock %}
+
+{% block extrastyle %}
+<style>
+/* ---------- Paisal Eda? admin theme ---------- */
+:root, html[data-theme="light"]{
+  --primary:#0e6b50;
+  --secondary:#17170f;
+  --accent:#c2e85a;
+  --primary-fg:#ffffff;
+
+  --body-fg:#17170f;
+  --body-bg:#fdf3e3;
+  --body-quiet-color:#6d6a5c;
+  --body-medium-color:#4a473c;
+  --body-loud-color:#17170f;
+
+  --header-color:#17170f;
+  --header-branding-color:#17170f;
+  --header-bg:#c2e85a;
+  --header-link-color:#17170f;
+
+  --breadcrumbs-fg:#3d3d1e;
+  --breadcrumbs-link-fg:#17170f;
+  --breadcrumbs-bg:#f0e6cf;
+
+  --link-fg:#0e6b50;
+  --link-hover-color:#0a4c39;
+  --link-selected-fg:#0e6b50;
+
+  --hairline-color:#d8cfb8;
+  --border-color:#17170f;
+  --error-fg:#c81e1e;
+
+  --darkened-bg:#f6eeda;
+  --selected-bg:#e8f3c9;
+  --selected-row:#eef7cf;
+
+  --button-fg:#e9f5c8;
+  --button-bg:#17170f;
+  --button-hover-bg:#2b2b1f;
+  --default-button-bg:#0e6b50;
+  --default-button-hover-bg:#0a4c39;
+  --close-button-bg:#6d6a5c;
+  --close-button-hover-bg:#4a473c;
+  --delete-button-bg:#c81e1e;
+  --delete-button-hover-bg:#a01515;
+  --object-tools-fg:#e9f5c8;
+  --object-tools-bg:#17170f;
+  --object-tools-hover-bg:#2b2b1f;
+
+  --font-family-primary:"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html[data-theme="dark"]{
+  --primary:#2cc7b5;
+  --secondary:#0e6b50;
+  --accent:#c2e85a;
+  --primary-fg:#0b120e;
+
+  --body-fg:#eef3e1;
+  --body-bg:#11150f;
+  --body-quiet-color:#93a084;
+  --body-medium-color:#b9c4a8;
+  --body-loud-color:#f4f8e9;
+
+  --header-color:#eef3e1;
+  --header-branding-color:#c2e85a;
+  --header-bg:#1a2018;
+  --header-link-color:#eef3e1;
+
+  --breadcrumbs-fg:#93a084;
+  --breadcrumbs-link-fg:#eef3e1;
+  --breadcrumbs-bg:#1a2018;
+
+  --link-fg:#2cc7b5;
+  --link-hover-color:#8ee7db;
+
+  --hairline-color:#2a3326;
+  --border-color:#3a4632;
+
+  --darkened-bg:#161b12;
+  --selected-bg:#243020;
+  --selected-row:#2a3a22;
+
+  --button-fg:#17170f;
+  --button-bg:#c2e85a;
+  --button-hover-bg:#d6f276;
+  --default-button-bg:#2cc7b5;
+  --default-button-hover-bg:#63d8c9;
+  --object-tools-fg:#17170f;
+  --object-tools-bg:#c2e85a;
+  --object-tools-hover-bg:#d6f276;
+}
+
+#header{background:var(--header-bg); border-bottom:2px solid #17170f;}
+#header #branding h1, #site-name a, #site-name a:link, #site-name a:visited{color:var(--header-color); font-weight:800; letter-spacing:-.01em;}
+#branding .brand-mark{
+  display:inline-grid; place-items:center; width:30px; height:30px; margin-right:8px;
+  border:2px solid #17170f; border-radius:9px; background:#c2e85a; color:#17170f;
+  font-weight:800; font-size:18px; vertical-align:middle;
+}
+.brand-sub{font-weight:600; font-size:.68em; opacity:.7; margin-left:4px;}
+#user-tools{color:var(--header-color);}
+#user-tools a{color:var(--header-color); text-decoration:underline;}
+#user-tools a:hover{color:#0e6b50;}
+.module h2, .module caption, .inline-group h2{background:var(--secondary); color:var(--accent);}
+html[data-theme="dark"] .module h2,
+html[data-theme="dark"] .module caption,
+html[data-theme="dark"] .inline-group h2{background:#1a2018; color:var(--accent);}
+.button, input[type=submit], input[type=button], .submit-row input, a.button{border:2px solid #17170f; border-radius:10px; font-weight:700;}
+html[data-theme="dark"] .button,
+html[data-theme="dark"] input[type=submit],
+html[data-theme="dark"] input[type=button]{border-color:#3a4632;}
+</style>
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+  <a href="{% url 'admin:index' %}">
+    <span class="brand-mark" aria-hidden="true">₹</span>Paisal Eda?<span class="brand-sub">admin</span>
+  </a>
+</div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
