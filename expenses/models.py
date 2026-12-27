@@ -1,0 +1,63 @@
+from django.db import models
+from django.contrib.auth.models import User
+from django.core.validators import MinValueValidator
+
+
+class Tag(models.Model):
+    name = models.CharField(max_length=30)
+
+    def __str__(self):
+        return self.name
+
+class Friend(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    name = models.CharField(max_length=50)
+    phone = models.CharField(max_length=15, blank=True)
+
+    def __str__(self):
+        return self.name
+
+
+class Expense(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    category = models.CharField(max_length=50)
+    date = models.DateField()
+    note = models.CharField(max_length=200, blank=True)
+    tags = models.ManyToManyField(Tag, blank=True)
+    split_with = models.ManyToManyField(Friend, blank=True)
+
+    def __str__(self):
+        return f"{self.category} · ₹{self.amount}"
+
+
+SOURCE_CHOICES = [
+    ("salary", "Salary"),
+    ("freelance", "Freelance"),
+    ("gift", "Gift"),
+    ("other", "Other"),
+]
+
+class Income(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    amount = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(0)]
+    )
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES)
+    date = models.DateField()
+    
+class Category(models.Model):
+    name = models.CharField(max_length=30)
+    icon = models.CharField(max_length=10)
+    color = models.CharField(max_length=7)
+
+    class Meta:
+        verbose_name_plural = "Categories"
+
+    def __str__(self):
+        return f"{self.icon} {self.name}"
+
+class Budget(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    category = models.ForeignKey(Category, on_delete=models.CASCADE)
+    limit = models.DecimalField(max_digits=10, decimal_places=2)
