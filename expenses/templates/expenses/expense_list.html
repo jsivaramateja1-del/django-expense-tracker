@@ -103,11 +103,11 @@
   </div>
 
   <div class="filters">
-    <a class="chip" href="/expenses/" data-i18n="filterAll">All</a>
-    <a class="chip" href="/expenses/?category=Food" data-i18n="filterFood">Food</a>
-    <a class="chip" href="/expenses/?category=Travel" data-i18n="filterTravel">Travel</a>
-    <a class="chip" href="/expenses/?category=Bills" data-i18n="filterBills">Bills</a>
-    <a class="chip" href="/expenses/?month=this" data-i18n="filterMonth">This month</a>
+    <a class="chip{% if not category and not month_this %} on{% endif %}" href="/expenses/" data-i18n="filterAll">All</a>
+    <a class="chip{% if category == 'Food' %} on{% endif %}" href="/expenses/?category=Food" data-i18n="filterFood">Food</a>
+    <a class="chip{% if category == 'Travel' %} on{% endif %}" href="/expenses/?category=Travel" data-i18n="filterTravel">Travel</a>
+    <a class="chip{% if category == 'Bills' %} on{% endif %}" href="/expenses/?category=Bills" data-i18n="filterBills">Bills</a>
+    <a class="chip{% if month_this %} on{% endif %}" href="/expenses/?month=this" data-i18n="filterMonth">This month</a>
   </div>
 
   <div class="exp-list">
@@ -116,7 +116,7 @@
       <span class="exp-emo" style="background:{{ e.bg }}">{{ e.icon }}</span>
       <div class="exp-main">
         <div class="exp-note">{{ e.note|default:"—" }}</div>
-        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }} · by {{ e.user }}{% for t in e.tags %}#{{ t }} {% endfor %}</div>
+        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }} · by {{ e.user }} {% for t in e.tags %}#{{ t }} {% endfor %}</div>
 
       </div>
       <span class="exp-amt">{{ e.amount }}</span>

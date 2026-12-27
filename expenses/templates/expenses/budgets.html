@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Budgets — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2 data-i18n="budgetTitle">Budget lekka</h2>
+    <span class="hint">{{ budgets|length }} budgets</span>
+  </div>
+
+  <div class="exp-list">
+    {% for b in budgets %}
+    <div class="exp-item">
+      <span class="exp-emo" style="background:{{ b.color }}">{{ b.icon }}</span>
+      <div class="exp-main">
+        <div class="exp-note">{{ b.name }}</div>
+        <div class="exp-meta">{{ b.user }}</div>
+      </div>
+      <span class="exp-amt" style="color:var(--teal)">{{ b.limit }}</span>
+    </div>
+    {% empty %}
+    <div class="empty">No budgets yet — add one in admin.</div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

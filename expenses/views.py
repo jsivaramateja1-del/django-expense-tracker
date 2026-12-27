@@ -7,7 +7,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 
-from .models import Expense, Income
+from .models import Budget, Expense, Income
 
 MONTH_BUDGET = Decimal("6000")
 BUDGETS = {"Food": Decimal("3000"), "Travel": Decimal("500"), "Bills": Decimal("2500")}
@@ -52,9 +52,10 @@ def _summary():
     today = date.today()
     month = Expense.objects.filter(date__year=today.year, date__month=today.month)
     spent = month.aggregate(t=Sum("amount"))["t"] or Decimal("0")
-    by = {}
-    for c in BUDGETS:
-        by[c] = month.filter(category=c).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    by = {c: Decimal("0") for c in BUDGETS}
+    for row in month.values("category").annotate(t=Sum("amount")):
+        if row["category"] in by:
+            by[row["category"]] = row["t"] or Decimal("0")
 
     days_in_month = calendar.monthrange(today.year, today.month)[1]
     days_left = days_in_month - today.day + 1
@@ -142,6 +143,7 @@ def expense_list(request):
         "shown_count": len(expenses),
         "total_count": Expense.objects.count(),
         "category": category or "",
+        "month_this": request.GET.get("month") == "this",
         "note_kind": "over" if ctx["over"] else "left",
         "note": ("Budget daatindi — over by %s" % ctx["over_str"]) if ctx["over"]
                 else ("Ee nela inka %s undi ÷ %d rojulu" % (ctx["left_str"], ctx["days_left"])),
@@ -166,8 +168,9 @@ def expense_category(request, name):
 
 def income_list(request):
     incomes = []
-    for i in Income.objects.order_by("-date"):
-        incomes.append({"pk": i.pk, "source": i.source, "date": i.date, "amount_str": inr(i.amount)})
+    for i in Income.objects.select_related("user").order_by("-date"):
+        incomes.append({"pk": i.pk, "source": i.source, "date": i.date,
+                        "amount_str": inr(i.amount), "user": i.user.username})
     return render(request, "expenses/income_list.html", {
         "incomes": incomes,
         "month_label": date.today().strftime("%B %Y"),
@@ -180,6 +183,20 @@ def income_detail(request, pk):
         "income": income,
         "amount_str": inr(income.amount),
     })
+
+
+def budgets(request):
+    rows = []
+    for b in Budget.objects.select_related("category", "user"):
+        rows.append({
+            "pk": b.pk,
+            "name": b.category.name,
+            "icon": b.category.icon,
+            "color": b.category.color,
+            "limit": inr(b.limit),
+            "user": b.user.username,
+        })
+    return render(request, "expenses/budgets.html", {"budgets": rows})
 
 
 class ExpenseListView(View):

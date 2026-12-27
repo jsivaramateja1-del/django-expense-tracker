@@ -14,7 +14,7 @@
       <span class="exp-emo" style="background:var(--lime)">💰</span>
       <div class="exp-main">
         <div class="exp-note">{{ i.source }}</div>
-        <div class="exp-meta">{{ i.date|date:"j M Y" }}</div>
+        <div class="exp-meta">{{ i.date|date:"j M Y" }} · by {{ i.user }}</div>
       </div>
       <span class="exp-amt" style="color:var(--teal)">{{ i.amount_str }}</span>
       <a class="del" href="/expenses/income/{{ i.pk }}/" aria-label="View income">→</a>
