@@ -4,6 +4,8 @@
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | Paisal Eda?{% endblock %}
 
 {% block extrastyle %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ---------- Paisal Eda? admin theme ---------- */
 :root, html[data-theme="light"]{
@@ -115,6 +117,46 @@ html[data-theme="dark"] .inline-group h2{background:#1a2018; color:var(--accent)
 html[data-theme="dark"] .button,
 html[data-theme="dark"] input[type=submit],
 html[data-theme="dark"] input[type=button]{border-color:#3a4632;}
+
+/* ---------- Paisal Eda? look for the admin pages ---------- */
+body{font-family:"DM Sans", system-ui, sans-serif; background:var(--body-bg);}
+h1, h2, h3, .module h2, .module caption, #branding, #site-name{font-family:"Bricolage Grotesque", "DM Sans", system-ui, sans-serif;}
+.module{
+  background:var(--card, #fffdf6);
+  border:2px solid var(--border-color);
+  border-radius:18px;
+  box-shadow:4px 4px 0 var(--border-color);
+  overflow:hidden;
+}
+html[data-theme="light"] .module{background:#fffdf6;}
+html[data-theme="dark"] .module{background:#1a2018;}
+.module h2, .module caption, .inline-group h2{
+  background:var(--secondary); color:var(--accent);
+  font-weight:800; letter-spacing:-.01em; padding:10px 12px;
+}
+.module table th, .module table td{border-bottom:1px solid var(--hairline-color);}
+.module table th a, .module table td a{font-weight:600;}
+#content-main .module table caption a{color:var(--accent);}
+.object-tools a:link, .object-tools a:visited{
+  border:2px solid var(--border-color); border-radius:10px; font-weight:700;
+  background:var(--object-tools-bg); color:var(--object-tools-fg);
+}
+.button, input[type=submit], input[type=button], .submit-row input, a.button, .submit-row a.deletelink{
+  border-radius:12px; font-weight:700;
+}
+input, textarea, select, .vTextField{
+  border:2px solid var(--border-color); border-radius:10px;
+  background:var(--body-bg); color:var(--body-fg);
+}
+#nav-sidebar{border-right:2px solid var(--border-color); background:var(--body-bg);}
+#nav-sidebar .module{border-radius:0; box-shadow:none; border:0; background:transparent;}
+#nav-sidebar .module h2{background:transparent; color:var(--body-fg);}
+#nav-sidebar a{font-weight:600;}
+#breadcrumbs{padding:8px 12px; font-weight:600;}
+#content-related .module h2{background:var(--secondary);}
+.login #container{border:2px solid var(--border-color); border-radius:20px; box-shadow:4px 4px 0 var(--border-color); overflow:hidden;}
+.login #header{background:var(--header-bg); border-bottom:2px solid #17170f;}
+.login .submit-row input{border:2px solid var(--border-color);}
 </style>
 {% endblock %}
 
