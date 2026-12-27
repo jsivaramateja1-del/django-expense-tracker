@@ -67,6 +67,11 @@
     <div class="brow">
       <div class="t"><span data-i18n="avgDaily">Avg daily spend</span><span class="mono">{{ avg_daily_str }}</span></div>
     </div>
+    {% if salary_pct is not None %}
+    <div class="brow">
+      <div class="t"><span>Salary lo {{ salary_pct }}% kharchu ayyindi</span><span class="mono">{{ expense_total_str }} / {{ salary_str }}</span></div>
+    </div>
+    {% endif %}
   </div>
 </section>
 

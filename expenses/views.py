@@ -245,6 +245,10 @@ def report(request):
     days_passed = today.day
     avg_daily = (expense_total / days_passed) if days_passed else Decimal("0")
 
+    # Day 15 Level 2 — share of salary spent this month
+    salary = getattr(request.user, "monthly_salary", None)
+    salary_pct = int(round(float(expense_total) / float(salary) * 100)) if salary else None
+
     return render(request, "expenses/report.html", {
         "month_label": today.strftime("%B %Y"),
         "income_total_str": inr(income_total),
@@ -255,6 +259,8 @@ def report(request):
         "alerts": alerts,
         "biggest_str": inr(biggest),
         "avg_daily_str": inr(avg_daily),
+        "salary_pct": salary_pct,
+        "salary_str": inr(salary) if salary else "",
     })
 
 

@@ -1,5 +1,5 @@
 from django.db import models
-from django.contrib.auth.models import User
+from django.conf import settings
 from django.core.validators import MinValueValidator
 
 
@@ -11,7 +11,7 @@ class Tag(models.Model):
 
 class Friend(models.Model):
     # CASCADE: a friend belongs to one user — delete the user, their friends go too
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     name = models.CharField(max_length=50)
     phone = models.CharField(max_length=15, blank=True)
 
@@ -21,7 +21,7 @@ class Friend(models.Model):
 
 class Expense(models.Model):
     # CASCADE: expenses are personal — deleting the user should delete their data
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     category = models.CharField(max_length=50)
     date = models.DateField()
@@ -42,7 +42,7 @@ SOURCE_CHOICES = [
 
 class Income(models.Model):
     # CASCADE: income is personal, same rule as Expense
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     amount = models.DecimalField(
         max_digits=10, decimal_places=2, validators=[MinValueValidator(0)]
     )
@@ -67,7 +67,7 @@ class Category(models.Model):
 
 class Budget(models.Model):
     # CASCADE: a budget belongs to one user
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     # PROTECT: a category that has a budget must not vanish by accident
     category = models.ForeignKey(Category, on_delete=models.PROTECT)
     limit = models.DecimalField(max_digits=10, decimal_places=2)

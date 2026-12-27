@@ -5,10 +5,12 @@ if anything inside raises, everything is rolled back.
 """
 from decimal import Decimal, ROUND_DOWN
 
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.db import transaction
 
 from .models import Category, Expense, Friend, Income, Share
+
+User = get_user_model()
 
 STARTER_CATEGORIES = [
     ("Food", "🍔", "#ff6b4a"),

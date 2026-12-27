@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'debug_toolbar',
     'expenses',
+    'users',
 ]
 
 MIDDLEWARE = [
@@ -130,3 +131,5 @@ MAILERS = {
 }
 
 INTERNAL_IPS = ["127.0.0.1"]
+
+AUTH_USER_MODEL = "users.User"
