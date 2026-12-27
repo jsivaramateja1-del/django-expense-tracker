@@ -1,6 +1,143 @@
 {% extends "base.html" %}
-
+{% block title %}Paisal Eda? — Karchulu{% endblock %}
 {% block content %}
-    <h1>My Expenses 💸</h1>
-    <p>Inka data ledu. Day 7 lo database vastundi!</p>
+
+<section class="hero">
+  <div>
+    <p class="kicker"><i></i> {{ today|date:"l · j F Y" }}</p>
+    <h1 data-i18n-html="heroTitle"><span class="hl">Em sangathi mama?</span></h1>
+    <p class="sub" data-i18n="heroSub">Nee paisal ekkadiki poyinayo chudu</p>
+  </div>
+
+  <aside class="hero-card" aria-label="Safe to spend today">
+    <div class="hc-top">
+      <div>
+        <div class="lbl" data-i18n="safeLbl">Ivala karchu cheyyochu</div>
+        <div class="big">{{ safe_str }}</div>
+        <p class="note" id="safeNote" data-kind="{{ note_kind }}" data-left="{{ left_str }}" data-days="{{ days_left }}" data-over-amt="{{ over_str }}">{{ note }}</p>
+      </div>
+      <div class="buddy">
+        <div class="bubble" id="bubble">{{ buddy_line }}</div>
+        <svg class="piggy" id="piggy" data-mood="{{ mood }}" viewBox="0 0 130 110" role="button" tabindex="0" aria-label="Money buddy — tap for another line">
+          <path d="M18 56 q -10 -4 -4 -12 q 5 -6 -1 -10" fill="none" stroke="var(--solid)" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="64" cy="60" rx="44" ry="30" fill="var(--pink)" stroke="var(--solid)" stroke-width="3"/>
+          <path d="M40 36 L52 22 L58 40 Z" fill="var(--pink)" stroke="var(--solid)" stroke-width="3" stroke-linejoin="round"/>
+          <rect x="44" y="86" width="12" height="14" rx="4" fill="var(--pink)" stroke="var(--solid)" stroke-width="3"/>
+          <rect x="72" y="86" width="12" height="14" rx="4" fill="var(--pink)" stroke="var(--solid)" stroke-width="3"/>
+          <rect x="56" y="34" width="18" height="5" rx="2.5" fill="var(--solid)"/>
+          <ellipse cx="104" cy="62" rx="14" ry="11" fill="var(--coral)" stroke="var(--solid)" stroke-width="3"/>
+          <circle cx="100" cy="62" r="1.8" fill="var(--solid)"/>
+          <circle cx="108" cy="62" r="1.8" fill="var(--solid)"/>
+          <g class="mood m-happy">
+            <circle cx="76" cy="52" r="3.4" fill="var(--solid)"/>
+            <circle cx="90" cy="52" r="3.4" fill="var(--solid)"/>
+            <path d="M74 66 q 10 9 20 0" fill="none" stroke="var(--solid)" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <g class="mood m-worried">
+            <circle cx="76" cy="53" r="3.4" fill="var(--solid)"/>
+            <circle cx="90" cy="53" r="3.4" fill="var(--solid)"/>
+            <path d="M71 45 l 8 2.5" stroke="var(--solid)" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M95 45 l -8 2.5" stroke="var(--solid)" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M76 69 q 8 -5 16 0" fill="none" stroke="var(--solid)" stroke-width="3" stroke-linecap="round"/>
+          </g>
+          <g class="mood m-shocked">
+            <circle cx="76" cy="51" r="5" fill="var(--solid)"/>
+            <circle cx="90" cy="51" r="5" fill="var(--solid)"/>
+            <ellipse cx="83" cy="70" rx="5" ry="6" fill="var(--solid)"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+    <div class="track"><span class="fill" style="width: {{ month_pct }}%"></span></div>
+    <div class="foot"><span>{{ spent_str }} <span data-i18n="spentWord">karchu ayyindi</span></span><span data-i18n="budgetFoot">₹6,000 budget lo</span></div>
+  </aside>
+</section>
+
+<section class="wrap stats" aria-label="Summary">
+  <div class="tile">
+    <div class="top"><span class="ic" style="background:var(--coral)">₹</span><span class="tiny" data-i18n="tinyMonth">ee nela</span></div>
+    <div class="lbl" data-i18n="tSpent">Karchu</div>
+    <div class="val">{{ spent_str }}</div>
+  </div>
+  <div class="tile">
+    <div class="top"><span class="ic" style="background:var(--lime)">✓</span><span class="tiny" data-i18n="tinyBudget">₹6,000 budget</span></div>
+    <div class="lbl" data-i18n="tLeft">Nela lo migilindi</div>
+    <div class="val">{{ left_str }}</div>
+  </div>
+  <div class="tile">
+    <div class="top"><span class="ic" style="background:var(--amber)">🍔</span><span class="tiny" data-i18n="tinyFood">₹3,000 limit</span></div>
+    <div class="lbl" data-i18n="tFood">Food migilindi</div>
+    <div class="val">{{ food_left_str }}</div>
+  </div>
+  <div class="tile">
+    <div class="top"><span class="ic" style="background:var(--sky)">🔥</span><span class="tiny" data-i18n="tinyStreak">roju rojuki</span></div>
+    <div class="lbl" data-i18n="tStreak">Streak</div>
+    <div class="val" data-streak="{{ streak }}">{{ streak_line }}</div>
+  </div>
+</section>
+
+<section class="sec wrap" aria-label="Where the money went">
+  <div class="sec-head">
+    <h2 data-i18n="whereTitle">Paisal ekkadiki poyayi?</h2>
+    <span class="hint">{{ month_label }}</span>
+  </div>
+  <div class="cat-grid">
+    {% for c in cats %}
+    <div class="cat-card">
+      <div class="head">
+        <span class="cat-emo" style="background:{{ c.bg }}">{{ c.icon }}</span>
+        <span class="name">{{ c.name }}</span>
+        <span class="amt">{{ c.amount }}</span>
+      </div>
+      <div class="bar"><i style="background:{{ c.bg }};width:{{ c.pct }}%"></i></div>
+      <div class="pct" data-pct="{{ c.pct }}">{{ c.pct }}% ee nela di</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="sec wrap" id="expenses">
+  <div class="sec-head">
+    <h2 data-i18n="recentTitle">Recent karchulu</h2>
+    <span class="hint">{{ shown_count }} of {{ total_count }}</span>
+  </div>
+
+  <div class="filters">
+    <a class="chip" href="/expenses/" data-i18n="filterAll">All</a>
+    <a class="chip" href="/expenses/?category=Food" data-i18n="filterFood">Food</a>
+    <a class="chip" href="/expenses/?category=Travel" data-i18n="filterTravel">Travel</a>
+    <a class="chip" href="/expenses/?category=Bills" data-i18n="filterBills">Bills</a>
+    <a class="chip" href="/expenses/?month=this" data-i18n="filterMonth">This month</a>
+  </div>
+
+  <div class="exp-list">
+    {% for e in expenses %}
+    <div class="exp-item">
+      <span class="exp-emo" style="background:{{ e.bg }}">{{ e.icon }}</span>
+      <div class="exp-main">
+        <div class="exp-note">{{ e.note|default:"—" }}</div>
+        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }}</div>
+      </div>
+      <span class="exp-amt">{{ e.amount }}</span>
+      <a class="del" href="/expenses/{{ e.pk }}/" aria-label="View expense">→</a>
+    </div>
+    {% empty %}
+    <div class="empty" data-i18n="empty">Inka em karchu kaale</div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="sec wrap" id="budgets">
+  <div class="panel">
+    <h3 data-i18n="budgetTitle">Budget lekka</h3>
+    {% for r in rows %}
+    <div class="brow {% if r.over %}is-over{% endif %}">
+      <div class="t"><span>{{ r.icon }} {{ r.name }}</span><span class="mono">{{ r.spent_str }} / {{ r.limit_str }}</span></div>
+      <div class="track"><span class="fill" style="background:{{ r.bg }};width:{{ r.pct }}%"></span></div>
+      {% if r.over %}<div class="over" data-over="{{ r.over_str }}">⚠ {{ r.over_str }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
 {% endblock %}

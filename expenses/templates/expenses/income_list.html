@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}My Income — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2 data-i18n="incomeTitle">My Income</h2>
+    <span class="hint">{{ month_label }}</span>
+  </div>
+
+  <div class="exp-list">
+    {% for i in incomes %}
+    <div class="exp-item">
+      <span class="exp-emo" style="background:var(--lime)">💰</span>
+      <div class="exp-main">
+        <div class="exp-note">{{ i.source }}</div>
+        <div class="exp-meta">{{ i.date|date:"j M Y" }}</div>
+      </div>
+      <span class="exp-amt" style="color:var(--teal)">{{ i.amount_str }}</span>
+      <a class="del" href="/expenses/income/{{ i.pk }}/" aria-label="View income">→</a>
+    </div>
+    {% empty %}
+    <div class="empty" data-i18n="incomeEmpty">Inka income levu</div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

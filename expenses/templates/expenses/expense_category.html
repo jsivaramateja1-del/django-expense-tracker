@@ -1,5 +1,12 @@
 {% extends "base.html" %}
-
+{% block title %}{{ name }} expenses — Paisal Eda?{% endblock %}
 {% block content %}
-    <h1>All {{ name }} expenses</h1>
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2>All {{ name }} expenses</h2>
+  </div>
+  <a class="btn" href="/expenses/" data-i18n="back">← Back</a>
+</section>
+
 {% endblock %}

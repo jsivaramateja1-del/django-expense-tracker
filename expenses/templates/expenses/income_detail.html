@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ income.source }} · {{ amount_str }} — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2>{{ income.source }} · {{ amount_str }}</h2>
+    <span class="hint">#{{ income.pk }}</span>
+  </div>
+
+  <div class="panel" style="max-width:560px">
+    <div class="exp-item" style="box-shadow:none;border:0;padding:0;background:transparent">
+      <span class="exp-emo" style="background:var(--lime)">💰</span>
+      <div class="exp-main">
+        <div class="exp-note">{{ income.source }}</div>
+        <div class="exp-meta">{{ income.date|date:"j F Y" }}</div>
+      </div>
+      <span class="exp-amt" style="color:var(--teal)">{{ amount_str }}</span>
+    </div>
+
+    <div class="brow" style="margin-top:18px">
+      <div class="t"><span data-i18n="detailDate">Date</span><span class="mono">{{ income.date|date:"j F Y" }}</span></div>
+    </div>
+
+    <a class="btn" href="/expenses/income/" data-i18n="back">← Back</a>
+  </div>
+</section>
+
+{% endblock %}

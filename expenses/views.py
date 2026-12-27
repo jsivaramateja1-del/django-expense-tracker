@@ -1,17 +1,189 @@
+import calendar
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.db.models import Sum
 from django.http import HttpResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.views import View
 
+from .models import Expense, Income
+
+MONTH_BUDGET = Decimal("6000")
+BUDGETS = {"Food": Decimal("3000"), "Travel": Decimal("500"), "Bills": Decimal("2500")}
+ICON = {"Food": "🍔", "Travel": "✈️", "Bills": "💡"}
+BG = {"Food": "var(--coral)", "Travel": "var(--sky)", "Bills": "var(--amber)"}
+
+
+def inr(value, dec=2):
+    """Format a number as Indian rupees: 1234567.5 -> ₹12,34,567.50"""
+    v = Decimal(str(value or 0))
+    sign = "-" if v < 0 else ""
+    v = abs(v)
+    text = f"{v:.2f}"
+    whole, _, frac = text.partition(".")
+    if len(whole) > 3:
+        head, tail = whole[:-3], whole[-3:]
+        parts = []
+        while len(head) > 2:
+            parts.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            parts.insert(0, head)
+        whole = ",".join(parts + [tail])
+    if dec == 0:
+        return sign + "₹" + whole
+    return sign + "₹" + whole + "." + frac
+
+
+def _streak():
+    dates = set(Expense.objects.values_list("date", flat=True))
+    d = date.today()
+    if d not in dates:
+        d -= timedelta(days=1)
+    n = 0
+    while d in dates:
+        n += 1
+        d -= timedelta(days=1)
+    return n
+
+
+def _summary():
+    today = date.today()
+    month = Expense.objects.filter(date__year=today.year, date__month=today.month)
+    spent = month.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    by = {}
+    for c in BUDGETS:
+        by[c] = month.filter(category=c).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+
+    days_in_month = calendar.monthrange(today.year, today.month)[1]
+    days_left = days_in_month - today.day + 1
+    left = max(MONTH_BUDGET - spent, Decimal("0"))
+    safe = left / days_left if days_left else left
+    pct_left = float((MONTH_BUDGET - spent) / MONTH_BUDGET * 100)
+
+    over = spent > MONTH_BUDGET
+    if over:
+        mood = "over"
+    elif pct_left > 50:
+        mood = "happy"
+    elif pct_left >= 20:
+        mood = "worried"
+    else:
+        mood = "shocked"
+
+    streak = _streak()
+
+    cats = []
+    rows = []
+    for c in BUDGETS:
+        pct = int(round(float(by[c]) / float(spent) * 100)) if spent else 0
+        cats.append({
+            "name": c, "icon": ICON[c], "bg": BG[c],
+            "amount": inr(by[c]), "pct": pct,
+        })
+        limit = BUDGETS[c]
+        is_over = by[c] > limit
+        rows.append({
+            "name": c, "icon": ICON[c], "bg": BG[c],
+            "spent_str": inr(by[c]), "limit_str": inr(limit),
+            "pct": min(100, int(float(by[c]) / float(limit) * 100)),
+            "over": is_over,
+            "over_str": inr(by[c] - limit) if is_over else "",
+        })
+
+    return {
+        "today": today,
+        "month_label": today.strftime("%B %Y"),
+        "spent": spent, "by": by,
+        "spent_str": inr(spent),
+        "left_str": inr(left),
+        "safe_str": inr(safe, 0),
+        "food_left_str": inr(max(BUDGETS["Food"] - by["Food"], Decimal("0"))),
+        "days_left": days_left,
+        "month_pct": min(100, int(float(spent) / float(MONTH_BUDGET) * 100)),
+        "mood": mood,
+        "over": over,
+        "over_str": inr(spent - MONTH_BUDGET) if over else "",
+        "streak": streak,
+        "streak_line": "Keka! %d rojulu" % streak,
+        "cats": cats,
+        "rows": rows,
+    }
+
+
 def expense_list(request):
-    return render(request, "expenses/expense_list.html")
+    qs = Expense.objects.order_by("-date")
+    category = request.GET.get("category")
+    if category:
+        qs = qs.filter(category__iexact=category)
+    if request.GET.get("month") == "this":
+        today = date.today()
+        qs = qs.filter(date__year=today.year, date__month=today.month)
+
+    expenses = []
+    for e in qs:
+        expenses.append({
+            "pk": e.pk,
+            "category": e.category,
+            "note": e.note,
+            "date": e.date,
+            "amount": inr(e.amount),
+            "icon": ICON.get(e.category, "💸"),
+            "bg": BG.get(e.category, "var(--lime)"),
+        })
+
+    ctx = _summary()
+    ctx.update({
+        "expenses": expenses,
+        "shown_count": len(expenses),
+        "total_count": Expense.objects.count(),
+        "category": category or "",
+        "note_kind": "over" if ctx["over"] else "left",
+        "note": ("Budget daatindi — over by %s" % ctx["over_str"]) if ctx["over"]
+                else ("Ee nela inka %s undi ÷ %d rojulu" % (ctx["left_str"], ctx["days_left"])),
+        "buddy_line": "Mastu paisal unnai",
+    })
+    return render(request, "expenses/expense_list.html", ctx)
+
+
 def expense_detail(request, pk):
-    return render(request, "expenses/expense_detail.html", {"pk": pk})
+    expense = get_object_or_404(Expense, pk=pk)
+    return render(request, "expenses/expense_detail.html", {
+        "expense": expense,
+        "amount_str": inr(expense.amount),
+        "icon": ICON.get(expense.category, "💸"),
+        "bg": BG.get(expense.category, "var(--lime)"),
+    })
+
+
 def expense_category(request, name):
     return render(request, "expenses/expense_category.html", {"name": name})
 
+
+def income_list(request):
+    incomes = []
+    for i in Income.objects.order_by("-date"):
+        incomes.append({"pk": i.pk, "source": i.source, "date": i.date, "amount_str": inr(i.amount)})
+    return render(request, "expenses/income_list.html", {
+        "incomes": incomes,
+        "month_label": date.today().strftime("%B %Y"),
+    })
+
+
+def income_detail(request, pk):
+    income = get_object_or_404(Income, pk=pk)
+    return render(request, "expenses/income_detail.html", {
+        "income": income,
+        "amount_str": inr(income.amount),
+    })
+
+
 class ExpenseListView(View):
     def get(self, request):
-        return HttpResponse("My Expenses Page 💸 (class view)")
+        return HttpResponse("My Expenses Page (class view)")
+
+
 class ExpenseDetailView(View):
     def get(self, request, pk):
         return HttpResponse(f"Expense number {pk} details (class view)")
