@@ -200,7 +200,7 @@ def income_detail(request, pk):
 
 def budgets(request):
     rows = []
-    for b in Budget.objects.select_related("category", "user"):
+    for b in Budget.objects.select_related("category", "user").filter(category__is_active=True):
         rows.append({
             "pk": b.pk,
             "name": b.category.name,
@@ -226,7 +226,7 @@ def report(request):
                    .order_by("-total"))
 
     alerts = []
-    for b in Budget.objects.select_related("category"):
+    for b in Budget.objects.select_related("category").filter(category__is_active=True):
         spent = month_exp.filter(category=b.category.name).aggregate(t=Sum("amount"))["t"] or Decimal("0")
         pct = int(round(float(spent) / float(b.limit) * 100)) if b.limit else 0
         alerts.append({

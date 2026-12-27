@@ -10,6 +10,7 @@ class Tag(models.Model):
         return self.name
 
 class Friend(models.Model):
+    # CASCADE: a friend belongs to one user — delete the user, their friends go too
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     name = models.CharField(max_length=50)
     phone = models.CharField(max_length=15, blank=True)
@@ -19,6 +20,7 @@ class Friend(models.Model):
 
 
 class Expense(models.Model):
+    # CASCADE: expenses are personal — deleting the user should delete their data
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     category = models.CharField(max_length=50)
@@ -39,6 +41,7 @@ SOURCE_CHOICES = [
 ]
 
 class Income(models.Model):
+    # CASCADE: income is personal, same rule as Expense
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     amount = models.DecimalField(
         max_digits=10, decimal_places=2, validators=[MinValueValidator(0)]
@@ -53,6 +56,8 @@ class Category(models.Model):
     name = models.CharField(max_length=30)
     icon = models.CharField(max_length=10)
     color = models.CharField(max_length=7)
+    # soft delete (Day 13 Level 2): archive instead of deleting the row
+    is_active = models.BooleanField(default=True)
 
     class Meta:
         verbose_name_plural = "Categories"
@@ -61,8 +66,10 @@ class Category(models.Model):
         return f"{self.icon} {self.name}"
 
 class Budget(models.Model):
+    # CASCADE: a budget belongs to one user
     user = models.ForeignKey(User, on_delete=models.CASCADE)
-    category = models.ForeignKey(Category, on_delete=models.CASCADE)
+    # PROTECT: a category that has a budget must not vanish by accident
+    category = models.ForeignKey(Category, on_delete=models.PROTECT)
     limit = models.DecimalField(max_digits=10, decimal_places=2)
 
     def __str__(self):
