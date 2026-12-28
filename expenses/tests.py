@@ -696,6 +696,8 @@ class UndoDeleteTests(TestCase):
         page = self.client.get("/expenses/?undo=1")
         self.assertTrue(page.context["undo_toast"])
         self.assertContains(page, "undo-delete")
+        # Bootstrap hides .toast without .show
+        self.assertContains(page, 'class="toast show" id="undoToast"')
 
     def test_undo_restores_tags_and_shares(self):
         from expenses.models import Tag

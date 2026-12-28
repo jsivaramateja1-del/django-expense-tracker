@@ -3,7 +3,7 @@
 {% block content %}
 
 <div class="toasts" id="toasts">
-  {% if undo_toast %}<div class="toast" id="undoToast">Deleted <button class="undo" type="button" data-undo-url="/expenses/undo-delete/">Undo</button></div>{% endif %}
+  {% if undo_toast %}<div class="toast show" id="undoToast">Deleted <button class="undo" type="button" data-undo-url="/expenses/undo-delete/">Undo</button></div>{% endif %}
 </div>
 
 <section class="hero">
@@ -71,7 +71,7 @@
   <div class="tile">
     <div class="top"><span class="ic" style="background:{{ top_bg }}">{{ top_icon }}</span><span class="tiny" data-limit-tiny data-amt="{{ top_limit_str }}">{{ top_limit_str }} limit</span></div>
     <div class="lbl" data-top-left data-name="{{ top_name }}">{{ top_name }} migilindi</div>
-    <div class="val">{{ food_left_str }}</div>
+    <div class="val">{{ top_left_str }}</div>
   </div>
   <div class="tile">
     <div class="top"><span class="ic" style="background:var(--sky)">🔥</span><span class="tiny" data-i18n="tinyStreak">roju rojuki</span></div>
@@ -213,7 +213,7 @@
     if (!box) return;
     if (document.getElementById("undoToast")) return;
     var toast = document.createElement("div");
-    toast.className = "toast";
+    toast.className = "toast show";   // Bootstrap hides .toast without .show
     toast.id = "undoToast";
     toast.appendChild(document.createTextNode("Deleted "));
     var btn = document.createElement("button");
