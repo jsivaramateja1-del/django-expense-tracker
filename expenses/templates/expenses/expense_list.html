@@ -192,6 +192,18 @@
     <div class="empty" data-i18n="empty">Inka em karchu kaale</div>
     {% endfor %}
   </div>
+
+  {% if page_obj.has_other_pages %}
+  <nav class="pager" aria-label="Expense pages">
+    {% if page_obj.has_previous %}
+      <a class="btn" href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">← Prev</a>
+    {% endif %}
+    <span class="hint">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a class="btn" href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next →</a>
+    {% endif %}
+  </nav>
+  {% endif %}
 </section>
 
 <section class="sec wrap" id="budgets">

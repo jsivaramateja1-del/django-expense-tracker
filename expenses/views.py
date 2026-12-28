@@ -4,6 +4,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required, permission_required
+from django.core.paginator import Paginator
 from django.db.models import Count, Max, Sum
 from django.http import HttpResponse, JsonResponse
 from rest_framework.decorators import api_view, permission_classes
@@ -15,6 +16,8 @@ from django.utils import timezone
 from .forms import BudgetForm, ExpenseForm, IncomeForm, SplitBillForm
 from .models import Budget, Expense, Income
 from .services import split_expense
+
+EXPENSES_PER_PAGE = 10
 
 MONTH_BUDGET = Decimal("6000")
 BUDGETS = {"Food": Decimal("3000"), "Travel": Decimal("500"), "Bills": Decimal("2500")}
@@ -164,6 +167,12 @@ def expense_list(request):
             "tags": [t.name for t in e.tags.all()],
         })
 
+    # pagination only — the totals below still come from aggregates over every row
+    page_obj = Paginator(expenses, EXPENSES_PER_PAGE).get_page(request.GET.get("page"))
+    expenses = list(page_obj.object_list)
+    params = request.GET.copy()
+    params.pop("page", None)
+
     mine = Expense.objects.filter(user=request.user)
     totals = user_totals(request.user)
     expense_total = totals["total_expense"]
@@ -182,6 +191,8 @@ def expense_list(request):
         "balance_str": inr(balance),
         "balance_negative": balance < 0,
         "expenses": expenses,
+        "page_obj": page_obj,
+        "page_query": params.urlencode(),
         "shown_count": len(expenses),
         "total_count": mine.count(),
         "category": category or "",
