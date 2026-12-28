@@ -208,51 +208,110 @@ class SignupStarterTests(TestCase):
 
 
 class RateLimitTests(TestCase):
-    """Login, admin login, signup and password reset are rate limited per IP."""
+    """Failed logins are limited per username+IP and per IP; signup allows a class on one Wi-Fi."""
 
     def setUp(self):
         from django.core.cache import cache
         cache.clear()
+        self.user = User.objects.create_user("limuser", password="LimPass@123")
 
     def tearDown(self):
         from django.core.cache import cache
         cache.clear()
 
-    def _burst(self, url, data, times):
-        return [self.client.post(url, data).status_code for _ in range(times)]
+    def _fail(self, username, ip="10.0.0.1", password="wrong"):
+        return self.client.post(
+            "/accounts/login/", {"username": username, "password": password},
+            REMOTE_ADDR=ip).status_code
 
-    def test_login_is_limited(self):
-        codes = self._burst("/accounts/login/", {"username": "nobody", "password": "x"}, 11)
-        self.assertEqual(codes[:10], [200] * 10)
-        self.assertEqual(codes[10], 429)
+    def _login(self, username, ip="10.0.0.1"):
+        return self.client.post(
+            "/accounts/login/", {"username": username, "password": "LimPass@123"},
+            REMOTE_ADDR=ip).status_code
 
-    def test_admin_login_is_limited(self):
-        codes = self._burst("/admin/login/", {"username": "x", "password": "y"}, 11)
-        self.assertEqual(codes[10], 429)
-
-    def test_signup_is_limited(self):
-        codes = self._burst("/accounts/signup/", {"username": "", "password1": "x", "password2": "y"}, 11)
-        self.assertEqual(codes[10], 429)
-
-    def test_password_reset_is_limited(self):
-        codes = self._burst("/accounts/password_reset/", {"email": "x@example.com"}, 6)
-        self.assertEqual(codes[:5], [302] * 5)
+    def test_failed_logins_are_limited_per_username_and_ip(self):
+        codes = [self._fail("victim") for _ in range(6)]
+        self.assertEqual(codes[:5], [200] * 5)
         self.assertEqual(codes[5], 429)
 
-    def test_successful_login_clears_the_counter(self):
+    def test_another_username_from_the_same_ip_still_works(self):
+        for _ in range(5):
+            self._fail("victim")
+        self.assertEqual(self._fail("other"), 200)
+
+    def test_another_ip_for_the_same_username_still_works(self):
+        for _ in range(5):
+            self._fail("victim", ip="10.0.0.1")
+        self.assertEqual(self._fail("victim", ip="10.0.0.2"), 200)
+
+    def test_ip_wide_limit_is_higher_and_blocks_after_it(self):
+        codes = [self._fail("user%d" % i) for i in range(26)]
+        self.assertEqual(codes[:25], [200] * 25)
+        self.assertEqual(codes[25], 429)
+
+    def test_successful_login_clears_the_username_counter_only(self):
         from django.core.cache import cache
-        User.objects.create_user("limuser", password="LimPass@123")
-        for _ in range(3):
-            self.client.post("/accounts/login/", {"username": "limuser", "password": "wrong"})
-        self.client.post("/accounts/login/", {"username": "limuser", "password": "LimPass@123"})
-        self.assertIsNone(cache.get("ratelimit:/accounts/login/:127.0.0.1"))
+        for _ in range(4):
+            self._fail("limuser")
+        self.assertEqual(self._login("limuser"), 302)
+        # the username+IP counter is cleared: four more failures are allowed
+        self.assertEqual([self._fail("limuser") for _ in range(4)], [200] * 4)
+        # the IP-wide counter was not reset by the good login
+        self.assertEqual(cache.get("ratelimit:login:ip:10.0.0.1"), 8)
+
+    def test_successful_login_does_not_reset_the_ip_wide_limit(self):
+        for i in range(24):
+            self._fail("user%d" % i)
+        self.assertEqual(self._login("limuser"), 302)          # success
+        self.assertEqual(self._fail("someone"), 200)           # 25th failure allowed
+        self.assertEqual(self._fail("someone"), 429)           # 26th blocked
+
+    def test_admin_login_uses_the_same_limits(self):
+        codes = [self.client.post("/admin/login/",
+                                  {"username": "admin", "password": "x"},
+                                  REMOTE_ADDR="10.0.0.9").status_code for _ in range(6)]
+        self.assertEqual(codes[5], 429)
+
+    def test_signup_allows_a_class_on_one_wifi(self):
+        codes = [self.client.post("/accounts/signup/",
+                                  {"username": "", "password1": "x", "password2": "y"},
+                                  REMOTE_ADDR="10.0.0.5").status_code for _ in range(10)]
+        self.assertEqual(codes, [200] * 10)                    # 10 students, one IP
+
+    def test_signup_is_limited_after_thirty_per_hour(self):
+        codes = [self.client.post("/accounts/signup/",
+                                  {"username": "", "password1": "x", "password2": "y"},
+                                  REMOTE_ADDR="10.0.0.6").status_code for _ in range(31)]
+        self.assertEqual(codes[:30], [200] * 30)
+        self.assertEqual(codes[30], 429)
+
+    def test_password_reset_is_limited(self):
+        codes = [self.client.post("/accounts/password_reset/", {"email": "x@example.com"},
+                                  REMOTE_ADDR="10.0.0.7").status_code for _ in range(11)]
+        self.assertEqual(codes[:10], [302] * 10)
+        self.assertEqual(codes[10], 429)
+
+    def test_spoofed_forwarded_for_header_does_not_reset_the_counter(self):
+        for i in range(5):
+            self.client.post("/accounts/login/",
+                             {"username": "victim", "password": "x"},
+                             REMOTE_ADDR="10.0.0.1",
+                             HTTP_X_FORWARDED_FOR="1.2.3.%d" % i)
+        response = self.client.post("/accounts/login/",
+                                    {"username": "victim", "password": "x"},
+                                    REMOTE_ADDR="10.0.0.1",
+                                    HTTP_X_FORWARDED_FOR="9.9.9.9")
+        self.assertEqual(response.status_code, 429)
 
     def test_429_page_is_friendly(self):
-        self._burst("/accounts/login/", {"username": "nobody", "password": "x"}, 11)
-        response = self.client.post("/accounts/login/", {"username": "nobody", "password": "x"})
+        for _ in range(5):
+            self._fail("victim")
+        response = self.client.post("/accounts/login/",
+                                    {"username": "victim", "password": "x"},
+                                    REMOTE_ADDR="10.0.0.1")
         self.assertEqual(response.status_code, 429)
         self.assertContains(response, "too many attempts", status_code=429)
-        self.assertEqual(response["Retry-After"], "300")
+        self.assertEqual(response["Retry-After"], "900")
 
 
 class PaginationTests(TestCase):

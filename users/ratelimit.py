@@ -1,30 +1,56 @@
-"""Small cache-backed rate limiter for the login, signup and password reset forms.
+"""Cache-backed rate limiting for login, signup and password reset.
 
-The counter lives in Django's cache (LocMemCache by default): it is per process,
-so with several worker processes each one counts on its own and a restart clears
-it. For production point CACHES at a shared cache (Redis / Memcached).
+Counters live in Django's cache (LocMemCache by default): per worker process,
+cleared on a restart. Point CACHES at Redis / Memcached to share them.
+
+The client IP is REMOTE_ADDR only — X-Forwarded-For and friends are set by the
+client and can be spoofed. If you put the app behind a proxy you trust, read the
+real address there (for example a small middleware that takes the last hop of
+X-Forwarded-For) rather than trusting the header here.
 """
 from django.core.cache import cache
 from django.http import HttpResponse
 from django.template.loader import render_to_string
 
-# path -> (max attempts, window in seconds)
-LIMITS = {
-    "/accounts/login/": (10, 300),
-    "/accounts/signup/": (10, 300),
-    "/accounts/password_reset/": (5, 600),
-    "/admin/login/": (10, 300),
-}
+LOGIN_PATHS = ("/accounts/login/", "/admin/login/")
+SIGNUP_PATH = "/accounts/signup/"
+PASSWORD_RESET_PATH = "/accounts/password_reset/"
 
-# A 302 on these means the form succeeded, so the counter is cleared.
-CLEAR_ON_SUCCESS = {"/accounts/login/", "/accounts/signup/", "/admin/login/"}
+# failed logins, per (username + IP)
+LOGIN_USER_LIMIT = (5, 900)        # 5 failed tries in 15 minutes
+# failed logins, per IP — higher, and a successful login does NOT reset it
+LOGIN_IP_LIMIT = (25, 900)         # 25 failed tries in 15 minutes from one IP
+# a whole class can sign up from one Wi-Fi
+SIGNUP_IP_LIMIT = (30, 3600)       # 30 signups in an hour from one IP
+PASSWORD_RESET_IP_LIMIT = (10, 3600)
 
 RATE_LIMIT_ENABLED = True
 
 
 def _client_ip(request):
-    # REMOTE_ADDR only: X-Forwarded-For can be spoofed by the client.
     return request.META.get("REMOTE_ADDR", "unknown")
+
+
+def _too_many(window):
+    html = render_to_string("429.html", {"retry_after": window})
+    response = HttpResponse(html, status=429)
+    response["Retry-After"] = str(window)
+    return response
+
+
+def _hit(key, window):
+    """Count one attempt; return the new count."""
+    if cache.add(key, 1, window):
+        return 1
+    try:
+        return cache.incr(key)
+    except ValueError:              # expired between add and incr
+        cache.set(key, 1, window)
+        return 1
+
+
+def _count(key):
+    return cache.get(key, 0) or 0
 
 
 class RateLimitMiddleware:
@@ -32,29 +58,40 @@ class RateLimitMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        rule = LIMITS.get(request.path) if request.method == "POST" else None
-        if not rule or not RATE_LIMIT_ENABLED:
+        if not RATE_LIMIT_ENABLED or request.method != "POST":
             return self.get_response(request)
 
-        limit, window = rule
-        key = "ratelimit:%s:%s" % (request.path, _client_ip(request))
+        ip = _client_ip(request)
+        path = request.path
 
-        if cache.add(key, 1, window):
-            count = 1
-        else:
-            try:
-                count = cache.incr(key)
-            except ValueError:          # expired between add and incr
-                cache.set(key, 1, window)
-                count = 1
+        if path in LOGIN_PATHS:
+            username = (request.POST.get("username") or "").strip().lower() or "-"
+            user_key = "ratelimit:login:user:%s:%s" % (username, ip)
+            ip_key = "ratelimit:login:ip:%s" % ip
 
-        if count > limit:
-            html = render_to_string("429.html", {"retry_after": window})
-            response = HttpResponse(html, status=429)
-            response["Retry-After"] = str(window)
+            if _count(user_key) >= LOGIN_USER_LIMIT[0]:
+                return _too_many(LOGIN_USER_LIMIT[1])
+            if _count(ip_key) >= LOGIN_IP_LIMIT[0]:
+                return _too_many(LOGIN_IP_LIMIT[1])
+
+            response = self.get_response(request)
+            if response.status_code in (301, 302):
+                cache.delete(user_key)      # good login: clear the username+IP counter only
+            else:
+                _hit(user_key, LOGIN_USER_LIMIT[1])
+                _hit(ip_key, LOGIN_IP_LIMIT[1])
             return response
 
-        response = self.get_response(request)
-        if request.path in CLEAR_ON_SUCCESS and response.status_code in (301, 302):
-            cache.delete(key)          # a real login/signup succeeded
-        return response
+        if path == SIGNUP_PATH:
+            if _count("ratelimit:signup:ip:%s" % ip) >= SIGNUP_IP_LIMIT[0]:
+                return _too_many(SIGNUP_IP_LIMIT[1])
+            _hit("ratelimit:signup:ip:%s" % ip, SIGNUP_IP_LIMIT[1])
+            return self.get_response(request)
+
+        if path == PASSWORD_RESET_PATH:
+            if _count("ratelimit:reset:ip:%s" % ip) >= PASSWORD_RESET_IP_LIMIT[0]:
+                return _too_many(PASSWORD_RESET_IP_LIMIT[1])
+            _hit("ratelimit:reset:ip:%s" % ip, PASSWORD_RESET_IP_LIMIT[1])
+            return self.get_response(request)
+
+        return self.get_response(request)
