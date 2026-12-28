@@ -61,7 +61,14 @@
         html[data-theme="dark"] .prettyprint .com{color:#93a084;}
         html[data-theme="dark"] .prettyprint .meta{color:#b9c4a8;}
         html[data-theme="dark"] .response-info pre,html[data-theme="dark"] .request-info pre{background:#1a2018;border-color:#3a4632;}
-        </style>
+        
+        /* light theme: readable punctuation and format links */
+        .prettyprint .pun, .prettyprint .opn, .prettyprint .clo{color:#4a4a3f;}
+        .prettyprint .lit{color:#0b5d8a;}
+        .prettyprint .kwd, .prettyprint .tag{color:#5a4a00;}
+        .prettyprint .str, .prettyprint .atv{color:#8a1c3b;}
+        html[data-theme="dark"] .format-option, html[data-theme="dark"] .js-tooltip.format-option{color:#eef3e1;}
+</style>
         {% if code_style %}<style>{{ code_style }}</style>{% endif %}
       {% endblock %}
 

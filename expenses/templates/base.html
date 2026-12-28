@@ -18,6 +18,7 @@
   --ink:#17170f;
   --muted:#6d6a5c;
   --coral:#ff6b4a;
+  --coral-ink:#c2410c;
   --lime:#c2e85a;
   --teal:#1fb6a6;
   --amber:#ffb02e;
@@ -40,6 +41,7 @@ html[data-theme="dark"]{
   --ink:#eef3e1;
   --muted:#93a084;
   --coral:#ff7a5c;
+  --coral-ink:#ff7a5c;
   --lime:#b7dd52;
   --teal:#2cc7b5;
   --amber:#ffbe45;
@@ -169,10 +171,10 @@ a{color:inherit;text-decoration:none;}
 .exp-emo{width:42px;height:42px;border-radius:13px;border:2px solid var(--ink);color:var(--solid);display:grid;place-items:center;font-size:1.15rem;flex:0 0 auto;}
 .exp-main{min-width:0;flex:1;}
 .exp-note{font-weight:700;font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.exp-meta{font-size:.76rem;color:var(--muted);font-weight:600;}
+.exp-meta{font-size:.76rem;color:var(--muted);font-weight:600;overflow-wrap:anywhere;}
 .exp-tags{display:flex;gap:4px;margin-left:6px;}
 .pill{font-size:.68rem;font-weight:700;border:2px solid var(--ink);border-radius:999px;padding:1px 8px;background:var(--paper);}
-.exp-amt{font-family:var(--font-mono);font-weight:700;font-size:1rem;color:var(--coral);white-space:nowrap;}
+.exp-amt{font-family:var(--font-mono);font-weight:700;font-size:1rem;color:var(--coral-ink);white-space:nowrap;}
 .del{width:32px;height:32px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;font-weight:800;line-height:1;}
 .del:hover{background:var(--coral);color:#fff;}
 .empty{padding:22px;text-align:center;color:var(--muted);font-weight:600;border:2px dashed var(--ink);border-radius:16px;background:var(--card);}
@@ -282,7 +284,7 @@ dialog.add-dialog::backdrop{background:rgba(23,23,15,.5);}
 .balance-panel .lbl{font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
 .balance-panel .val{font-family:var(--font-display);font-weight:800;font-size:1.5rem;letter-spacing:-.02em;}
 .bal-pos{color:var(--teal);}
-.bal-neg{color:var(--coral);}
+.bal-neg{color:var(--coral-ink);}
 .cat-table{width:100%;border-collapse:collapse;font-size:.92rem;}
 .cat-table th{text-align:left;font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:2px solid var(--ink);}
 .cat-table td{padding:8px;border-bottom:1px solid rgba(23,23,15,.15);font-weight:600;}
@@ -324,7 +326,10 @@ dialog.add-dialog::backdrop{background:rgba(23,23,15,.5);}
 html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
 
 @media (max-width:400px){
-  /* income cards only: title wraps, amount drops to a second row */
+  /* rows may wrap when the amount is very large; income cards always use the second row */
+  .exp-item{flex-wrap:wrap;row-gap:6px;}
+  .cat-card{min-width:0;}
+  .cat-card .head{flex-wrap:wrap;gap:6px;}
   .exp-item.income-row{flex-wrap:wrap;row-gap:6px;}
   .exp-item.income-row .exp-note{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-word;}
   .exp-item.income-row .exp-main{flex:1 1 calc(100% - 52px);}
@@ -333,6 +338,8 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
 
 .pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:16px;flex-wrap:wrap;}
 .pager .btn{padding:.45rem .9rem;}
+
+.auth-link{display:inline-block;padding:8px 6px;border-radius:8px;}
 </style>
 </head>
 <body>

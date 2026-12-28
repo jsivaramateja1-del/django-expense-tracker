@@ -22,7 +22,7 @@ html[data-theme="dark"]{--pe-bg:#11150f;--pe-card:#1a2018;--pe-ink:#eef3e1;--pe-
 .pe-nav a:hover{background:var(--pe-card);border-color:var(--pe-ink);}
 .pe-nav a.on,.pe-nav a.on:link,.pe-nav a.on:visited{background:var(--pe-ink);color:var(--pe-on);}
 .pe-actions{margin-left:auto;display:flex;align-items:center;gap:10px;}
-.pe-user{font-weight:700;font-size:15px;color:var(--pe-ink);}
+.pe-user{font-weight:700;font-size:15px;color:var(--pe-ink);max-width:12ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .pe-btn{font-family:"DM Sans",system-ui,sans-serif;font-weight:700;font-size:14px;border:2px solid var(--pe-ink);border-radius:14px;
   padding:8px 14px;background:var(--pe-card);color:var(--pe-ink);cursor:pointer;text-decoration:none;
   display:inline-flex;align-items:center;gap:6px;line-height:1.2;}
@@ -90,7 +90,7 @@ html[data-theme="dark"] .pe-pw > button:hover{background:rgba(238,243,225,.14);}
       </button>
       {% if user.is_authenticated %}
         <a class="pe-btn pe-btn-ink pe-btn-add" href="/expenses/add/" data-i18n="addBtn">Add expense</a>
-        <span class="pe-user">{{ user.username }}</span>
+        <span class="pe-user" title="{{ user.username }}">{{ user.username }}</span>
         <a class="pe-btn" href="{% url 'password_change' %}">Password</a>
         <form class="pe-form" method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="pe-btn" type="submit">Logout</button></form>
       {% else %}
