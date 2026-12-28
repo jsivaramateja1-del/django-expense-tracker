@@ -820,7 +820,7 @@ class SplitAddFriendLinkTests(TestCase):
         Friend.objects.create(user=self.user, name="Ravi")
         response = self.client.get("/expenses/split/")
         self.assertTrue(response.context["has_friends"])
-        self.assertNotContains(response, "No friends yet")
+        self.assertNotContains(response, 'href="/expenses/friends/add/"')
 
 
 class NavigationTests(TestCase):
@@ -1067,3 +1067,103 @@ class PasswordChangeTemplateTests(TestCase):
         self.assertContains(page, "Your password is updated.")
         self.assertContains(page, 'class="panel auth-card"')
         self.assertNotContains(page, 'id="content"')
+
+
+class I18nTextTests(TestCase):
+    """One text pack (expenses/i18n.py): both languages, plurals, memes, every template key."""
+
+    def _keys_in_templates(self):
+        import glob
+        import os
+        from django.conf import settings
+        keys = set()
+        paths = glob.glob(os.path.join(str(settings.BASE_DIR), "expenses/templates/**/*.html"), recursive=True)
+        paths += glob.glob(os.path.join(str(settings.BASE_DIR), "templates/**/*.html"), recursive=True)
+        for p in paths:
+            s = open(p, encoding="utf-8").read()
+            for attr in ("data-i18n=", "data-i18n-html=", "data-i18n-plural=", "data-i18n-tpl=", "data-i18n-aria="):
+                for part in s.split(attr)[1:]:
+                    key = part.split('"')[1]
+                    if key and "{" not in key:
+                        keys.add(key)
+        return keys
+
+    def test_every_template_key_exists_in_both_languages(self):
+        from expenses.i18n import TEXT
+        keys = self._keys_in_templates()
+        self.assertTrue(keys)
+        missing_en = [k for k in keys if k not in TEXT["en"]]
+        missing_te = [k for k in keys if k not in TEXT["te"]]
+        self.assertEqual(missing_en, [])
+        self.assertEqual(missing_te, [])
+
+    def test_both_packs_have_the_same_keys(self):
+        from expenses.i18n import TEXT
+        self.assertEqual(set(TEXT["en"]) - set(TEXT["te"]), set())
+        self.assertEqual(set(TEXT["te"]) - set(TEXT["en"]), set())
+
+    def test_plurals_have_one_and_other(self):
+        from expenses.i18n import TEXT
+        for lang in ("en", "te"):
+            for key, value in TEXT[lang].items():
+                if isinstance(value, dict) and key != "moods" and key != "formErrors":
+                    self.assertIn("one", value, (lang, key))
+                    self.assertIn("other", value, (lang, key))
+
+    def test_tenglish_plural_uses_roju_and_rojulu(self):
+        from expenses.i18n import TEXT
+        self.assertEqual(TEXT["te"]["streakVal"]["one"], "1 roju")
+        self.assertEqual(TEXT["te"]["streakVal"]["other"], "{n} rojulu")
+        self.assertEqual(TEXT["en"]["streakVal"]["one"], "1 day")
+        self.assertEqual(TEXT["en"]["streakVal"]["other"], "{n} days")
+
+    def test_every_meme_moment_has_up_to_four_lines(self):
+        from expenses.i18n import MEMES
+        expected = {"added", "fine", "low", "over", "monthEnd", "streak", "split", "undo",
+                    "empty", "notFound", "tooMany"}
+        self.assertTrue(expected.issubset(set(MEMES)))
+        for moment, lines in MEMES.items():
+            self.assertGreaterEqual(len(lines), 1, moment)
+            self.assertLessEqual(len(lines), 4, moment)
+            self.assertTrue(all(isinstance(x, str) and x.strip() for x in lines), moment)
+
+    def test_text_pack_is_embedded_once_per_page(self):
+        html = self.client.get("/accounts/login/").content.decode()
+        self.assertEqual(html.count('id="i18n-data"'), 1)
+        self.assertIn('"Tenglish"', html)
+        self.assertIn("Raasukunna mama!", html)
+
+    def test_tenglish_pack_is_not_the_english_pack(self):
+        from expenses.i18n import TEXT
+        differ = [k for k in TEXT["en"] if TEXT["en"][k] != TEXT["te"][k]]
+        self.assertGreater(len(differ), 60)
+
+    def test_memes_switch_is_in_the_menu(self):
+        user = User.objects.create_user("memu", password="MemPass@123")
+        self.client.force_login(user)
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn('id="peMemesBtn"', html)
+
+    def test_home_meme_moments(self):
+        from expenses.views import _home_meme
+
+        class Req:
+            GET = {}
+
+        ctx = {"over": True}
+        self.assertEqual(_home_meme(Req(), ctx, 3), "over")
+        self.assertEqual(_home_meme(Req(), {"mood": "worried"}, 3), "low")
+        self.assertEqual(_home_meme(Req(), {"mood": "happy", "has_budget": True, "days_left": 2}, 3), "monthEnd")
+        self.assertEqual(_home_meme(Req(), {"mood": "happy", "streak": 7}, 3), "streak")
+        self.assertEqual(_home_meme(Req(), {"mood": "happy"}, 3), "fine")
+        self.assertEqual(_home_meme(Req(), {}, 0), "empty")
+
+        class Added:
+            GET = {"added": "1"}
+
+        self.assertEqual(_home_meme(Added(), {}, 3), "added")
+
+        class Restored:
+            GET = {"restored": "1"}
+
+        self.assertEqual(_home_meme(Restored(), {}, 3), "undo")
