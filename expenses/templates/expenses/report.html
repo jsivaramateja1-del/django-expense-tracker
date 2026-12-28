@@ -50,7 +50,7 @@
     <div class="brow {% if a.over %}is-over{% endif %}">
       <div class="t">
         <span>{{ a.icon }} {{ a.name }}</span>
-        <span class="mono">{{ a.spent_str }} / {{ a.limit_str }} · {{ a.pct }}%</span>
+        <span class="mono" style="white-space:nowrap">{{ a.spent_str }} / {{ a.limit_str }} · {{ a.pct }}%</span>
       </div>
       <div class="track"><span class="fill" style="background:{{ a.color }};width:{{ a.pct_clamped }}%"></span></div>
       {% if a.over %}<div class="over">🚨 Budget daatindi — {{ a.pct }}%</div>

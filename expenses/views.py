@@ -462,14 +462,14 @@ def split_bill(request):
 # ---------------- Day 20: API (DRF) ----------------
 
 def api_hello(request):
-    """Step 1 — plain Django JSON, no DRF."""
+    """Plain Django JSON — no DRF."""
     return JsonResponse({"app": "Expense Tracker", "day": 20})
 
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_summary(request):
-    """Step 3 + Level 1 — user summary with income, expense and balance."""
+    """Summary of your expenses, income and balance."""
     qs = Expense.objects.filter(user=request.user)
     data = qs.aggregate(total=Sum("amount"), count=Count("id"))
     totals = user_totals(request.user)
@@ -486,7 +486,7 @@ def api_summary(request):
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def api_report(request):
-    """Level 2 — /expenses/api/report/?month=2026-12 (default: this month)."""
+    """Monthly report: /expenses/api/report/?month=2026-12 (default: this month)."""
     month = request.query_params.get("month")
     today = date.today()
     if month:

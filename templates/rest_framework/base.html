@@ -27,20 +27,6 @@
         <style>
         body{background:#fdf3e3;color:#17170f;font-family:"DM Sans",system-ui,sans-serif;}
         h1,h2,h3,.navbar-brand{font-family:"Bricolage Grotesque","DM Sans",sans-serif;font-weight:800;color:#17170f;}
-        .pe-topbar{background:#c2e85a;border-bottom:2px solid #17170f;}
-        .pe-wrap{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:18px;padding:10px 18px;flex-wrap:wrap;}
-        .pe-brand{display:flex;align-items:center;gap:8px;color:#17170f;font-weight:800;font-size:1.15rem;text-decoration:none;font-family:"Bricolage Grotesque",sans-serif;}
-        .pe-brand small{font-size:.6em;opacity:.7;font-weight:700;}
-        .pe-mark{display:inline-grid;place-items:center;width:28px;height:28px;border:2px solid #17170f;border-radius:9px;background:#c2e85a;font-weight:800;}
-        .pe-nav{display:flex;gap:6px;flex:1;}
-        .pe-nav a{color:#17170f;font-weight:700;text-decoration:none;padding:6px 12px;border-radius:999px;border:2px solid transparent;}
-        .pe-nav a:hover{border-color:#17170f;background:#fffdf6;}
-        .pe-actions{display:flex;align-items:center;gap:8px;}
-        .pe-user{font-weight:700;}
-        .pe-btn{display:inline-block;border:2px solid #17170f;border-radius:999px;background:#fffdf6;color:#17170f;font-weight:700;padding:5px 14px;text-decoration:none;cursor:pointer;font-family:inherit;font-size:.9rem;}
-        .pe-btn-ink{background:#17170f;color:#c2e85a;}
-        .breadcrumb{background:transparent;border:0;padding-left:0;}
-        .breadcrumb a{color:#0e6b50;}
         .panel,.well{background:#fffdf6;border:2px solid #17170f;border-radius:16px;box-shadow:4px 4px 0 #17170f;}
         pre,code,.prettyprint{background:#fffdf6;border-radius:12px;}
         pre{border:2px solid #17170f;padding:12px;}
@@ -48,8 +34,34 @@
         .btn-primary{background:#17170f;border-color:#17170f;color:#c2e85a;}
         .btn-primary:hover{background:#2b2b1f;}
         a{color:#0e6b50;}
-        .navbar{margin-bottom:0;}
-        .container{padding-top:18px;}
+        ul.breadcrumb{margin:0;}
+        .wrapper{padding-top:0;margin:0;}
+        .container{padding-top:0;}
+        html[data-theme="dark"] body{background:#11150f;color:#eef3e1;}
+        html[data-theme="dark"] h1,html[data-theme="dark"] h2,html[data-theme="dark"] h3{color:#eef3e1;}
+        html[data-theme="dark"] .panel,html[data-theme="dark"] .well{background:#1a2018;border-color:#eef3e1;box-shadow:4px 4px 0 #eef3e1;}
+        html[data-theme="dark"] pre,html[data-theme="dark"] code,html[data-theme="dark"] .prettyprint{background:#1a2018;color:#eef3e1;border-color:#eef3e1;}
+        html[data-theme="dark"] .btn-primary{background:#c2e85a;border-color:#c2e85a;color:#17170f;}
+        html[data-theme="dark"] a{color:#2cc7b5;}
+        html[data-theme="dark"] .container,html[data-theme="dark"] #content{color:#eef3e1;}
+        html[data-theme="dark"] pre{color:#eef3e1;}
+        html[data-theme="dark"] .prettyprint{background:#1a2018;border-color:#3a4632;color:#eef3e1;}
+        html[data-theme="dark"] .prettyprint .pln{color:#eef3e1;}
+        html[data-theme="dark"] .prettyprint .pun,
+        html[data-theme="dark"] .prettyprint .opn,
+        html[data-theme="dark"] .prettyprint .clo{color:#b9c4a8;}
+        html[data-theme="dark"] .prettyprint .lit{color:#7ec8ff;}
+        html[data-theme="dark"] .prettyprint .kwd,
+        html[data-theme="dark"] .prettyprint .tag{color:#c2e85a;}
+        html[data-theme="dark"] .prettyprint .str,
+        html[data-theme="dark"] .prettyprint .atv{color:#ffb3c7;}
+        html[data-theme="dark"] .prettyprint .typ,
+        html[data-theme="dark"] .prettyprint .atn,
+        html[data-theme="dark"] .prettyprint .dec,
+        html[data-theme="dark"] .prettyprint .var{color:#2cc7b5;}
+        html[data-theme="dark"] .prettyprint .com{color:#93a084;}
+        html[data-theme="dark"] .prettyprint .meta{color:#b9c4a8;}
+        html[data-theme="dark"] .response-info pre,html[data-theme="dark"] .request-info pre{background:#1a2018;border-color:#3a4632;}
         </style>
         {% if code_style %}<style>{{ code_style }}</style>{% endif %}
       {% endblock %}
@@ -61,41 +73,10 @@
   <body class="{% block bodyclass %}{% endblock %}">
 
     <div class="wrapper">
-      {% block navbar %}
-<header class="pe-topbar">
-  <div class="pe-wrap">
-    <a class="pe-brand" href="/expenses/"><span class="pe-mark">₹</span>Paisal Eda? <small>API</small></a>
-    <nav class="pe-nav">
-      <a href="/expenses/">Expenses</a>
-      <a href="/expenses/income/">Income</a>
-      <a href="/expenses/report/">Report</a>
-    </nav>
-    <div class="pe-actions">
-      {% if user.is_authenticated %}
-        <span class="pe-user">{{ user.username }}</span>
-        <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button class="pe-btn pe-btn-ink" type="submit">Logout</button></form>
-      {% else %}
-        <a class="pe-btn pe-btn-ink" href="{% url 'login' %}">Login</a>
-      {% endif %}
-    </div>
-  </div>
-</header>
-{% endblock %}
+      {% block navbar %}{% include "partials/header.html" %}{% endblock %}
 
       <div class="container">
-        {% block breadcrumbs %}
-          <ul class="breadcrumb">
-            {% for breadcrumb_name, breadcrumb_url in breadcrumblist %}
-              {% if forloop.last %}
-                <li class="active"><a href="{{ breadcrumb_url }}">{{ breadcrumb_name }}</a></li>
-              {% else %}
-                <li><a href="{{ breadcrumb_url }}">{{ breadcrumb_name }}</a></li>
-              {% endif %}
-            {% empty %}
-              {% block breadcrumbs_empty %}&nbsp;{% endblock breadcrumbs_empty %}
-            {% endfor %}
-          </ul>
-        {% endblock %}
+        {% block breadcrumbs %}{% endblock %}
 
         <!-- Content -->
         <div id="content" role="main" aria-label="{% trans "content" %}">
