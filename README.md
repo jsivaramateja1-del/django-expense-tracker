@@ -27,13 +27,23 @@ A student expense tracker built with Django 6.1 (following the Eknal 30 Days Dja
 | `/expenses/budgets/` | Budgets with category icon + limit |
 | `/expenses/category/<name>/` | Category page |
 
+## Environment variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DJANGO_DEBUG` | `0` | `1` = local development (debug toolbar, DEBUG on) |
+| `DJANGO_SECRET_KEY` | – | required when DEBUG is off; set a long random value |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | comma separated host names |
+| `DJANGO_HTTPS` | `0` | `1` = site is served over HTTPS: SSL redirect, secure cookies, 1-hour HSTS |
+
 ## Run locally
 
 ```bash
 python -m venv venv
 venv\Scripts\activate
-pip install django django-debug-toolbar
+pip install -r requirements.txt
 python manage.py migrate
+set DJANGO_DEBUG=1
 python manage.py runserver
 ```
 
