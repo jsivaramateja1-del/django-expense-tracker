@@ -721,3 +721,22 @@ class UndoDeleteTests(TestCase):
         self.client.force_login(other)
         self.client.post("/expenses/undo-delete/")
         self.assertFalse(Expense.objects.filter(user=other).exists())
+
+
+class DeleteScriptPlacementTests(TestCase):
+    """The fetch-delete script must be in the page body, not inside <title>."""
+
+    def test_delete_script_is_not_inside_the_title_tag(self):
+        from expenses.services import grant_owner_permissions
+        user = User.objects.create_user("titletest", password="TitlePass@123")
+        grant_owner_permissions(user)
+        user = User.objects.get(pk=user.pk)
+        Expense.objects.create(user=user, amount=Decimal("5"), category="Food",
+                               date=timezone.localdate(), note="x")
+        self.client.force_login(user)
+        html = self.client.get("/expenses/").content.decode()
+        title = html[html.index("<title>"):html.index("</title>")]
+        self.assertNotIn("data-delete-url", title)
+        self.assertNotIn("<script", title)
+        self.assertIn("data-delete-url", html)
+        self.assertIn("undo-delete", html)
