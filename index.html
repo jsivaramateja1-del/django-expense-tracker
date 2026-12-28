@@ -1,0 +1,1432 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paisal Eda? — expense tracker (demo)</title>
+<meta name="description" content="Paisal Eda? — a student expense tracker demo. Works offline in your browser.">
+<meta name="theme-color" content="#c2e85a">
+<style>
+:root{
+  --paper:#fdf3e3; --card:#fffdf6; --ink:#17170f; --muted:#6d6a5c;
+  --lime:#c2e85a; --coral:#ff6b4a; --teal:#1fb6a6; --sky:#7ec8ff; --amber:#ffb02e;
+  --danger:#b3261e; --radius:20px; --shadow:4px 5px 0 var(--ink);
+  --font:"Segoe UI",system-ui,-apple-system,"Noto Sans",Arial,sans-serif;
+  --display:"Trebuchet MS","Segoe UI",system-ui,Arial,sans-serif;
+}
+html[data-theme="dark"]{
+  --paper:#15150f; --card:#1f1f17; --ink:#f2eddc; --muted:#a8a493;
+  --lime:#c2e85a; --coral:#ff8a6b; --teal:#3ad0bf; --sky:#7ec8ff; --amber:#ffc457;
+  --danger:#ff7b6b; --shadow:4px 5px 0 #000;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:var(--font); color:var(--ink); line-height:1.5;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(120,110,80,.25) 1px, transparent 0) 0 0/22px 22px,
+    var(--paper);
+  min-height:100vh;
+}
+a{color:inherit;}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px;}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0;}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;}
+.brand .mark{width:36px;height:36px;border-radius:11px;background:var(--lime);border:2px solid var(--ink);
+  display:grid;place-items:center;font-weight:800;font-size:1.1rem;box-shadow:2px 2px 0 var(--ink);color:#17170f;}
+.brand b{font-family:var(--display);font-size:1.02rem;}
+.top-actions{display:flex;gap:8px;align-items:center;}
+.icon-btn{border:2px solid var(--ink);border-radius:12px;background:var(--card);color:var(--ink);
+  padding:7px 11px;font-weight:800;font-size:.86rem;cursor:pointer;font-family:inherit;}
+.icon-btn:focus-visible{outline:3px solid var(--teal);outline-offset:2px;}
+
+nav.tabs{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px;scrollbar-width:none;}
+nav.tabs::-webkit-scrollbar{display:none;}
+nav.tabs a{flex:0 0 auto;border:2px solid var(--ink);border-radius:999px;padding:7px 14px;
+  text-decoration:none;font-weight:700;font-size:.86rem;background:var(--card);}
+nav.tabs a.on{background:var(--ink);color:var(--card);}
+
+/* ---------- cards ---------- */
+.card{background:var(--card);border:2px solid var(--ink);border-radius:var(--radius);
+  padding:18px 20px;box-shadow:var(--shadow);margin:16px 0;}
+.card h2{font-family:var(--display);font-size:1.1rem;margin:0 0 10px;}
+.card h3{font-family:var(--display);font-size:1rem;margin:0 0 10px;}
+h1{font-family:var(--display);font-size:clamp(1.8rem,6vw,2.5rem);line-height:1.08;letter-spacing:-.02em;margin:14px 0 8px;}
+h1 .hl{background:var(--lime);color:#17170f;padding:0 .16em;border-radius:8px;box-decoration-break:clone;-webkit-box-decoration-break:clone;}
+.sub{color:var(--muted);margin:0 0 16px;max-width:52ch;font-size:.95rem;}
+.hint{font-size:.82rem;color:var(--muted);}
+
+/* ---------- hero card ---------- */
+.hero-card{background:var(--lime);color:#17170f;border:2px solid var(--ink);border-radius:26px;
+  padding:20px 22px;box-shadow:var(--shadow);margin:14px 0 6px;}
+.hero-card .lbl{font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#3d3d1e;}
+.hero-card .big{font-family:var(--display);font-weight:800;font-size:clamp(2.1rem,7vw,3rem);letter-spacing:-.03em;line-height:1.05;margin:4px 0 2px;}
+.hero-card .note{font-size:.86rem;color:#3d3d1e;margin:0 0 12px;}
+.hc-pair{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 12px;}
+.hc-cell{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.hc-cell .k{font-size:.66rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#3d3d1e;}
+.hc-cell .v{font-family:var(--display);font-weight:800;font-size:1.2rem;color:#17170f;}
+.hc-cell .v.neg{color:#b3261e;}
+.hc-cell .v.ask{font-size:.82rem;font-family:inherit;font-weight:700;text-decoration:underline;color:#17170f;}
+.track{height:12px;border-radius:99px;background:var(--card);border:2px solid var(--ink);overflow:hidden;}
+.track .fill{display:block;height:100%;background:var(--coral);border-right:2px solid var(--ink);}
+.track.is-over{border-color:#b3261e;}
+.track.is-over .fill{background:#b3261e;}
+.over-tag{background:#b3261e;color:#fff;border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:800;}
+.foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.78rem;font-weight:600;margin-top:8px;}
+
+/* ---------- stats / lists ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0;}
+.tile{border:2px solid var(--ink);border-radius:16px;background:var(--card);padding:12px 14px;box-shadow:3px 3px 0 var(--ink);}
+.tile .lbl{font-size:.66rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+.tile .val{font-family:var(--display);font-weight:800;font-size:1.2rem;}
+.tile .tiny{font-size:.74rem;color:var(--muted);}
+
+.list{display:flex;flex-direction:column;gap:8px;}
+.row{display:flex;align-items:center;gap:10px;border:2px solid var(--ink);border-radius:14px;
+  background:var(--card);padding:10px 12px;}
+.row .emo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;border:2px solid var(--ink);flex:0 0 auto;}
+.row .main{flex:1;min-width:0;}
+.row .note{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.row .meta{font-size:.76rem;color:var(--muted);}
+.row .amt{font-family:var(--display);font-weight:800;white-space:nowrap;}
+.row .amt.in{color:var(--teal);}
+.empty{border:2px dashed var(--ink);border-radius:14px;padding:14px;text-align:center;color:var(--muted);font-size:.9rem;}
+
+/* ---------- forms ---------- */
+label.f{display:block;font-weight:800;font-size:.86rem;margin:12px 0 4px;}
+input,select,textarea{width:100%;border:2px solid var(--ink);border-radius:12px;background:var(--paper);
+  padding:10px 12px;font:inherit;color:var(--ink);}
+textarea{min-height:70px;resize:vertical;}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--teal);outline-offset:1px;}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:2px solid var(--ink);border-radius:999px;
+  padding:11px 20px;font-weight:800;font-size:.92rem;cursor:pointer;background:var(--card);color:var(--ink);
+  box-shadow:var(--shadow);font-family:inherit;text-decoration:none;}
+.btn.primary{background:var(--ink);color:var(--card);}
+.btn.lime{background:var(--lime);color:#17170f;}
+.btn.danger{background:var(--danger);color:#fff;}
+.btn.sm{padding:6px 12px;font-size:.8rem;box-shadow:2px 2px 0 var(--ink);}
+.btn:focus-visible{outline:3px solid var(--teal);outline-offset:2px;}
+.btn-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;}
+.chips{display:flex;flex-wrap:wrap;gap:8px;}
+.chip{border:2px solid var(--ink);border-radius:999px;padding:7px 14px;font-size:.86rem;font-weight:700;
+  background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none;}
+.chip.on{background:var(--ink);color:var(--card);}
+
+.table-scroll{overflow-x:auto;}
+.views-table{min-width:420px;}
+table{width:100%;border-collapse:collapse;font-size:.9rem;}
+th{text-align:left;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
+  padding:6px 6px;border-bottom:2px solid var(--ink);}
+td{padding:7px 6px;border-bottom:1px solid rgba(120,110,80,.3);}
+td.num,th.num{text-align:right;white-space:nowrap;}
+.up{color:var(--danger);font-weight:700;}
+.down{color:var(--teal);font-weight:700;}
+
+ul.tips{margin:0;padding-left:20px;font-size:.92rem;}
+ul.tips li{margin-bottom:6px;}
+
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);
+  background:var(--ink);color:var(--card);border-radius:999px;padding:10px 20px;font-weight:700;font-size:.88rem;
+  opacity:0;pointer-events:none;transition:opacity .2s ease, transform .2s ease;z-index:9;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+footer{padding:22px 0 36px;font-size:.8rem;color:var(--muted);}
+
+@media (max-width:720px){
+  .stats{grid-template-columns:repeat(2,1fr);}
+}
+@media (max-width:420px){
+  .hero-card{padding:16px 14px;}
+  .hc-pair{gap:10px 14px;}
+  .hc-cell .v{font-size:1.05rem;}
+  .card{padding:15px 15px;}
+  .btn{padding:10px 16px;font-size:.88rem;}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;}}
+
+.tab{flex:0 0 auto;border:2px solid var(--ink);border-radius:999px;padding:7px 14px;
+  font-weight:700;font-size:.86rem;background:var(--card);color:var(--ink);cursor:pointer;font-family:inherit;}
+.tab.on{background:var(--ink);color:var(--card);}
+.tab:focus-visible{outline:3px solid var(--teal);outline-offset:2px;}
+.view{display:none;}
+.view.on{display:block;}
+.card + .card{margin-top:14px;}
+.linkish{text-decoration:underline;font-weight:700;cursor:pointer;background:none;border:0;padding:0;font:inherit;color:inherit;}
+
+</style>
+</head>
+<body>
+<div id="chrome"></div>
+
+<div class="wrap">
+  <main>
+
+    <!-- ================= HOME ================= -->
+    <section class="view" id="view-home">
+      <h1 data-i18n-html="heroTitle">Know where your pocket money goes.</h1>
+      <p class="sub" data-i18n="heroSub">Add a spend, set a budget, see where the month went.</p>
+
+      <section class="hero-card" id="heroCard" aria-label="Summary"></section>
+
+      <section class="card">
+        <h3 data-i18n="tipsTitle">Tips from your data</h3>
+        <ul class="tips" id="tips"></ul>
+      </section>
+
+      <section class="stats" id="tiles"></section>
+
+      <section class="card">
+        <h3 data-i18n="catSummary">Category summary</h3>
+        <table>
+          <thead><tr><th data-i18n="catCategory">Category</th><th class="num" data-i18n="catTotal">Total</th><th class="num" data-i18n="catCount">Count</th></tr></thead>
+          <tbody id="catBody"></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <h3 data-i18n="recent">Recent expenses</h3>
+        <div class="btn-row" style="margin:0 0 12px">
+          <button class="btn primary" type="button" data-go="add" data-i18n="addExpense">+ Add expense</button>
+          <button class="btn" type="button" data-go="split" data-i18n="split">Split</button>
+        </div>
+        <div class="list" id="expList"></div>
+      </section>
+
+      <section class="card">
+        <h3 data-i18n="budgetsTitle">Budgets</h3>
+        <div id="budgetBars"></div>
+        <div class="btn-row"><button class="btn" type="button" data-go="budgets" data-i18n="addBudget">+ Add budget</button></div>
+      </section>
+    </section>
+
+    <!-- ================= ADD / EDIT EXPENSE ================= -->
+    <section class="view" id="view-add">
+      <h1 id="addTitle" data-i18n="addExpenseTitle">Add expense</h1>
+      <p class="sub" data-i18n="demoNote">Demo — your data is saved only in this browser.</p>
+      <form class="card" id="addForm" novalidate>
+        <label class="f" for="addAmount" data-i18n="amount">Amount (₹)</label>
+        <input id="addAmount" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="50">
+        <label class="f" for="addCat" data-i18n="category">Category</label>
+        <select id="addCat"></select>
+        <label class="f" for="addDate" data-i18n="date">Date</label>
+        <input id="addDate" type="date" required>
+        <label class="f" for="addNote" data-i18n="note">Note</label>
+        <input id="addNote" type="text" maxlength="60" placeholder="chai, lunch, bus...">
+        <div class="btn-row">
+          <button class="btn primary" type="submit" data-i18n="save">Save</button>
+          <button class="btn" type="button" data-go="home" data-i18n="cancel">Cancel</button>
+        </div>
+        <p class="hint" id="addErr" role="alert" style="color:var(--danger);font-weight:700;margin:10px 0 0"></p>
+      </form>
+    </section>
+
+    <!-- ================= INCOME ================= -->
+    <section class="view" id="view-income">
+      <h1 data-i18n="incomeTitle">Income</h1>
+      <p class="sub" data-i18n="addIncomeTitle">Add income</p>
+      <form class="card" id="incForm" novalidate>
+        <label class="f" for="incAmount" data-i18n="amount">Amount (₹)</label>
+        <input id="incAmount" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="5000">
+        <label class="f" for="incSource" data-i18n="source">Source</label>
+        <input id="incSource" type="text" maxlength="40" placeholder="salary, pocket money, gift...">
+        <label class="f" for="incDate" data-i18n="date">Date</label>
+        <input id="incDate" type="date" required>
+        <div class="btn-row"><button class="btn primary" type="submit" data-i18n="save">Save</button></div>
+        <p class="hint" id="incErr" role="alert" style="color:var(--danger);font-weight:700;margin:10px 0 0"></p>
+      </form>
+      <section class="card">
+        <h3 data-i18n="incomeTitle">Income</h3>
+        <div class="list" id="incList"></div>
+      </section>
+    </section>
+
+    <!-- ================= BUDGETS ================= -->
+    <section class="view" id="view-budgets">
+      <h1 data-i18n="budgetsTitle">Budgets</h1>
+      <p class="sub" data-i18n="budgetTitle2">Add budget</p>
+      <form class="card" id="budForm" novalidate>
+        <label class="f" for="budCat" data-i18n="category">Category</label>
+        <select id="budCat"></select>
+        <label class="f" for="budLimit" data-i18n="limit">Monthly limit</label>
+        <input id="budLimit" type="number" min="1" step="1" inputmode="numeric" required placeholder="1000">
+        <div class="btn-row">
+          <button class="btn primary" type="submit" data-i18n="save">Save</button>
+          <button class="btn" type="button" id="budCancel" hidden data-i18n="cancel">Cancel</button>
+        </div>
+        <p class="hint" id="budErr" role="alert" style="color:var(--danger);font-weight:700;margin:10px 0 0"></p>
+      </form>
+      <section class="card">
+        <h3 data-i18n="budgetsTitle">Budgets</h3>
+        <div class="list" id="budList"></div>
+      </section>
+    </section>
+
+    <!-- ================= FRIENDS ================= -->
+    <section class="view" id="view-friends">
+      <h1 data-i18n="friendsTitle">Friends</h1>
+      <p class="sub" data-i18n="splitHint">The bill is saved as one expense; friends' shares are kept separately.</p>
+      <form class="card" id="frForm" novalidate>
+        <label class="f" for="frName" data-i18n="friendName">Friend name</label>
+        <input id="frName" type="text" maxlength="30" required placeholder="Ravi">
+        <div class="btn-row"><button class="btn primary" type="submit" data-i18n="addFriend">+ Add friend</button></div>
+        <p class="hint" id="frErr" role="alert" style="color:var(--danger);font-weight:700;margin:10px 0 0"></p>
+      </form>
+      <section class="card">
+        <h3 data-i18n="friendsTitle">Friends</h3>
+        <div class="list" id="frList"></div>
+      </section>
+    </section>
+
+    <!-- ================= SPLIT ================= -->
+    <section class="view" id="view-split">
+      <h1 data-i18n="splitTitle">Split a bill</h1>
+      <p class="sub" data-i18n="splitHint">The bill is saved as one expense; friends' shares are kept separately.</p>
+      <form class="card" id="splitForm" novalidate>
+        <label class="f" for="spAmount" data-i18n="amount">Amount (₹)</label>
+        <input id="spAmount" type="number" min="1" step="0.01" inputmode="decimal" required placeholder="300">
+        <label class="f" for="spCat" data-i18n="category">Category</label>
+        <select id="spCat"></select>
+        <label class="f" for="spDate" data-i18n="date">Date</label>
+        <input id="spDate" type="date" required>
+        <label class="f" for="spNote" data-i18n="note">Note</label>
+        <input id="spNote" type="text" maxlength="60" placeholder="dinner, cab...">
+        <label class="f" data-i18n="splitWith">Split with</label>
+        <div class="chips" id="spFriends"></div>
+        <p class="hint" id="spNoFriends" style="display:none;margin-top:8px">
+          <button class="linkish" type="button" data-go="friends" data-i18n="friends">Friends</button> — <span data-i18n="emptyFriends">No friends yet</span>
+        </p>
+        <div class="btn-row">
+          <button class="btn primary" type="submit" data-i18n="splitBtn">Split the bill</button>
+          <button class="btn" type="button" data-go="home" data-i18n="cancel">Cancel</button>
+        </div>
+        <p class="hint" id="spErr" role="alert" style="color:var(--danger);font-weight:700;margin:10px 0 0"></p>
+        <p class="hint" id="spPreview" style="margin:10px 0 0"></p>
+      </form>
+    </section>
+
+    <!-- ================= REPORT ================= -->
+    <section class="view" id="view-report">
+      <h1 data-i18n="reportTitle">Monthly report</h1>
+      <p class="sub" id="repMonth"></p>
+      <section class="stats" id="repTotals"></section>
+      <section class="card">
+        <h3 data-i18n="catSummary">Category summary</h3>
+        <table>
+          <thead><tr><th data-i18n="catCategory">Category</th><th class="num" data-i18n="catTotal">Total</th><th class="num" data-i18n="catCount">Count</th></tr></thead>
+          <tbody id="repCat"></tbody>
+        </table>
+      </section>
+      <section class="card">
+        <h3 data-i18n="budgetsTitle">Budgets</h3>
+        <div id="repAlerts"></div>
+      </section>
+      <section class="card"><div id="repExtras"></div></section>
+      <div class="btn-row" style="margin-bottom:10px">
+        <button class="btn" type="button" id="csvBtn" data-i18n="exportCsv">Export CSV</button>
+      </div>
+    </section>
+
+    <!-- ================= VIEWS ================= -->
+    <section class="view" id="view-views">
+      <h1 data-i18n="viewsTitle">Weekly and monthly views</h1>
+      <p class="sub" id="vwRange"></p>
+      <div class="chips" role="tablist" aria-label="Period" id="vwToggle">
+        <button type="button" class="chip" data-p="week" data-i18n="week">This week</button>
+        <button type="button" class="chip" data-p="month" data-i18n="month">This month</button>
+      </div>
+      <section class="stats" id="vwTotals" style="margin-top:14px"></section>
+      <section class="card">
+        <h3 data-i18n="catSummary">Category summary</h3>
+        <div class="table-scroll">
+          <table class="views-table">
+            <thead>
+              <tr>
+                <th data-i18n="catCategory">Category</th>
+                <th class="num" data-i18n="now">Now</th>
+                <th class="num" data-i18n="before">Before</th>
+                <th class="num" data-i18n="diff">Difference</th>
+              </tr>
+            </thead>
+            <tbody id="vwRows"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="vwNoPrev" style="margin-top:10px" hidden data-i18n="noPrev">Nothing in the previous period</p>
+      </section>
+    </section>
+
+    <!-- ================= PRIVACY ================= -->
+    <section class="view" id="view-privacy">
+      <h1 data-i18n="privacyTitle">Privacy</h1>
+      <section class="card">
+        <p data-i18n="privacyBody">This is a static demo page. Everything you enter stays in this browser (localStorage) — nothing is sent anywhere. Clear it any time with the button below.</p>
+      </section>
+      <section class="card">
+        <h3 data-i18n="privacyTitle">Privacy</h3>
+        <p class="hint" id="storedCount"></p>
+      </section>
+      <div class="btn-row">
+        <button class="btn danger" type="button" id="clearBtn" data-i18n="clearData">Clear all demo data</button>
+      </div>
+    </section>
+
+    <!-- ================= FEEDBACK ================= -->
+    <section class="view" id="view-feedback">
+      <h1>Mee <span class="hl">opinion</span> cheppandi</h1>
+      <p class="sub">5 short questions. Emanna tappu, confusing ga unte — direct ga cheppandi. Answers e browser lo untayi, meeru Copy or Email press cheyyavaraku.</p>
+
+      <div class="card">
+        <label class="f" for="fbName">Your name (optional)</label>
+        <input id="fbName" type="text" autocomplete="name" placeholder="e.g. Ravi">
+      </div>
+
+      <div class="card">
+        <span class="f" id="fbRateLbl">1. App ni ela rate chestaru?</span>
+        <p class="hint">Tap a star — 1 = not good, 5 = super.</p>
+        <div class="stars" role="group" aria-labelledby="fbRateLbl" id="fbStars">
+          <button type="button" class="star" data-v="1" aria-pressed="false" aria-label="1 out of 5">★</button>
+          <button type="button" class="star" data-v="2" aria-pressed="false" aria-label="2 out of 5">★</button>
+          <button type="button" class="star" data-v="3" aria-pressed="false" aria-label="3 out of 5">★</button>
+          <button type="button" class="star" data-v="4" aria-pressed="false" aria-label="4 out of 5">★</button>
+          <button type="button" class="star" data-v="5" aria-pressed="false" aria-label="5 out of 5">★</button>
+          <span class="hint" id="fbRatingText" style="margin-left:10px">Not rated yet</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="f" id="fbChipLbl">2. Ee app ela anipinchindi?</span>
+        <p class="hint">Choose all that fit.</p>
+        <div class="chips" role="group" aria-labelledby="fbChipLbl" id="fbChips">
+          <button type="button" class="chip" data-v="Useful" aria-pressed="false">Useful</button>
+          <button type="button" class="chip" data-v="Looks nice" aria-pressed="false">Looks nice</button>
+          <button type="button" class="chip" data-v="Confusing" aria-pressed="false">Confusing</button>
+          <button type="button" class="chip" data-v="Slow" aria-pressed="false">Slow</button>
+          <button type="button" class="chip" data-v="Something broke" aria-pressed="false">Something broke</button>
+          <button type="button" class="chip" data-v="Too many features" aria-pressed="false">Too many features</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <label class="f" for="fbGood">3. Em baga anipinchindi?</label>
+        <p class="hint">What worked well for you?</p>
+        <textarea id="fbGood" placeholder="e.g. budget bar chudataniki easy ga undi..."></textarea>
+      </div>
+
+      <div class="card">
+        <label class="f" for="fbBad">4. Em confusing ga undi, or em break ayyindi?</label>
+        <p class="hint">Where did you get stuck? What looked wrong?</p>
+        <textarea id="fbBad" placeholder="e.g. delete button kanipinchaledu..."></textarea>
+      </div>
+
+      <div class="card">
+        <label class="f" for="fbNext">5. Next em add cheyyali?</label>
+        <p class="hint">One thing you would want in the app.</p>
+        <textarea id="fbNext" placeholder="e.g. monthly graph, or savings goal..."></textarea>
+      </div>
+
+      <div class="card">
+        <div class="btn-row" style="margin-top:0">
+          <button type="button" class="btn primary" id="fbCopy">Copy answers</button>
+          <button type="button" class="btn lime" id="fbMail">Send by email</button>
+          <button type="button" class="btn" id="fbClear">Clear</button>
+        </div>
+        <p class="hint" style="margin-top:12px">
+          Nothing is sent anywhere by itself. “Copy answers” puts the text on your clipboard so you can paste it in WhatsApp.
+          “Send by email” opens your mail app with the message ready.
+        </p>
+        <pre class="hint" id="fbPreview" style="white-space:pre-wrap;border:2px dashed var(--ink);border-radius:14px;padding:12px 14px;margin-top:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem">Your answers will appear here…</pre>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <span data-i18n="demoNote">Demo — your data is saved only in this browser.</span>
+    · <button class="linkish" type="button" data-go="privacy" data-i18n="privacy">Privacy</button>
+    · Paisal Eda? · Django 6.1 (static demo)
+  </footer>
+</div>
+
+<script>
+/* Paisal Eda? — static demo. All data stays in this browser (localStorage). */
+window.P = (function () {
+  "use strict";
+
+  var KEY = "paisal-demo-v1";
+  var LANG_KEY = "paisal-lang";
+  var THEME_KEY = "kharcha-theme";
+  var MEMES_KEY = "paisal-memes";
+
+  var CATS = [
+    { name: "Food", icon: "🍔", color: "#ff6b4a" },
+    { name: "Travel", icon: "🚌", color: "#7ec8ff" },
+    { name: "Bills", icon: "🧾", color: "#ffb02e" },
+    { name: "Chai", icon: "☕", color: "#c2e85a" },
+    { name: "Other", icon: "💸", color: "#d9c7ff" }
+  ];
+
+  var TEXT = {
+    en: {
+      home: "Home", income: "Income", budgets: "Budgets", friends: "Friends", split: "Split",
+      report: "Report", views: "Views", privacy: "Privacy", feedback: "Feedback",
+      heroTitle: 'Know where your <span class="hl">pocket money</span> goes.',
+      heroSub: "Add a spend, set a budget, see where the month went.",
+      dailyAvg: "Daily average left", spentLbl: "Spent this month", savedLbl: "Saved this month",
+      savedNone: "Add income to see your savings", addIncome: "Add income",
+      overBudget: "Over budget", budgetUsed: "{p}% of budget used", ofBudget: "of {amt} budget",
+      noBudget: "No budget yet — add one",
+      leftNote: "Budget left {amt} ÷ {n} days", overNote: "Over budget by {amt}",
+      tipsTitle: "Tips from your data",
+      tipOver: "Over budget by {amt} — {n} days left this month.",
+      tipLeft: "Budget left {amt} for {n} days.",
+      tipTop: "{name} is {p}% of this month's spending ({amt}).",
+      tipNoBudget: "Set a budget to see your daily average left.",
+      tipNoSpend: "No expenses yet — add your first one.",
+      tileSpent: "Spent", tileLeft: "Left this month", tileStreak: "Logging streak",
+      days: "{n} days",
+      catSummary: "Category summary", catCategory: "Category", catTotal: "Total", catCount: "Count",
+      recent: "Recent expenses", empty: "No expenses yet",
+      budgetsTitle: "Budgets", addBudget: "+ Add budget",
+      addExpense: "+ Add expense", addExpenseTitle: "Add expense", editExpenseTitle: "Edit expense",
+      amount: "Amount (₹)", category: "Category", date: "Date", note: "Note", save: "Save", cancel: "Cancel",
+      saved: "Saved", deleted: "Deleted", delete: "Delete", edit: "Edit",
+      confirmDelete: "Delete this?",
+      incomeTitle: "Income", addIncomeTitle: "Add income", source: "Source", emptyIncome: "No income yet",
+      budgetTitle2: "Add budget", limit: "Monthly limit", budgetSaved: "Budget saved",
+      friendsTitle: "Friends", addFriend: "+ Add friend", friendName: "Friend name", emptyFriends: "No friends yet",
+      splitTitle: "Split a bill", splitWith: "Split with", splitBtn: "Split the bill",
+      splitHint: "The bill is saved as one expense; friends' shares are kept separately.",
+      reportTitle: "Monthly report", reportTotals: "This month", biggest: "Biggest expense",
+      avgDaily: "Avg daily spend", noExpensesMonth: "No expenses this month",
+      viewsTitle: "Weekly and monthly views", week: "This week", month: "This month",
+      now: "Now", before: "Before", diff: "Difference", change: "Change", prev: "Previous period",
+      noPrev: "Nothing in the previous period", noRows: "No expenses in this period",
+      privacyTitle: "Privacy", privacyBody: "This is a static demo page. Everything you enter stays in this browser (localStorage) — nothing is sent anywhere. Clear it any time with the button below.",
+      clearData: "Clear all demo data", cleared: "Demo data cleared",
+      exportCsv: "Export CSV", shareTitle: "Share & feedback", feedbackLink: "Give your feedback →",
+      demoNote: "Demo — your data is saved only in this browser."
+    },
+    te: {
+      home: "Home", income: "Income", budgets: "Budgets", friends: "Friends", split: "Split",
+      report: "Report", views: "Views", privacy: "Privacy", feedback: "Feedback",
+      heroTitle: '<span class="hl">Em sangathi?</span> Nee paisal ekkadiki poyinayo chudu.',
+      heroSub: "Karchu add cheyandi, budget pettandi, nela lekka chudandi.",
+      dailyAvg: "Rojuki average migilindi", spentLbl: "Ee nela karchu", savedLbl: "Ee nela save",
+      savedNone: "Save chudataniki income add cheyandi", addIncome: "Income add",
+      overBudget: "Budget daatindi", budgetUsed: "Budget lo {p}% karchu ayyindi", ofBudget: "{amt} budget lo",
+      noBudget: "Inka budget ledu — okati add cheyandi",
+      leftNote: "Budget lo migilindi {amt} ÷ {n} rojulu", overNote: "Budget {amt} daatindi",
+      tipsTitle: "Nee data nunchi tips",
+      tipOver: "Budget {amt} daatindi — ee nela {n} rojulu migilayi.",
+      tipLeft: "Budget lo {amt} migilindi, {n} rojulaki.",
+      tipTop: "{name} ee nela karchulo {p}% ({amt}).",
+      tipNoBudget: "Daily average chudataniki okati budget set cheyandi.",
+      tipNoSpend: "Inka karchu ledu — modati okati add cheyandi.",
+      tileSpent: "Karchu", tileLeft: "Nela lo migilindi", tileStreak: "Streak",
+      days: "{n} rojulu",
+      catSummary: "Category summary", catCategory: "Category", catTotal: "Total", catCount: "Count",
+      recent: "Recent karchulu", empty: "Inka em karchu kaale",
+      budgetsTitle: "Budgets", addBudget: "+ Budget add",
+      addExpense: "+ Karchu add", addExpenseTitle: "Karchu add", editExpenseTitle: "Karchu edit",
+      amount: "Amount (₹)", category: "Category", date: "Date", note: "Note", save: "Save", cancel: "Cancel",
+      saved: "Save ayyindi", deleted: "Teesesam", delete: "Delete", edit: "Edit",
+      confirmDelete: "Idi teeseyala?",
+      incomeTitle: "Income", addIncomeTitle: "Income add", source: "Source", emptyIncome: "Inka income levu",
+      budgetTitle2: "Budget add", limit: "Nela limit", budgetSaved: "Budget save ayyindi",
+      friendsTitle: "Friends", addFriend: "+ Friend add", friendName: "Friend name", emptyFriends: "Inka friends ledu",
+      splitTitle: "Bill split", splitWith: "Evaritho split", splitBtn: "Bill split cheyandi",
+      splitHint: "Bill okate expense ga save avutundi; friends shares veruga untayi.",
+      reportTitle: "Nela report", reportTotals: "Ee nela", biggest: "Pedda karchu",
+      avgDaily: "Rojuki average", noExpensesMonth: "Ee nela em karchu ledu",
+      viewsTitle: "Vaara mariyu nela views", week: "Ee vaaram", month: "Ee nela",
+      now: "Ippudu", before: "Mundu", diff: "Difference", change: "Change", prev: "Mundu period",
+      noPrev: "Mundu period lo emi ledu", noRows: "Ee period lo karchu ledu",
+      privacyTitle: "Privacy", privacyBody: "Idi static demo page. Meeru enter chesindi antha ee browser lo (localStorage) untundi — ekkadiki pampabadadu. Kinda button tho yeppudaina clear cheyyavachu.",
+      clearData: "Demo data clear cheyandi", cleared: "Demo data clear ayyindi",
+      exportCsv: "CSV export", shareTitle: "Share & feedback", feedbackLink: "Feedback ivvandi →",
+      demoNote: "Demo — data ee browser lo matrame save avutundi."
+    }
+  };
+
+  var state = null;
+
+  function load() {
+    if (state) return state;
+    try {
+      state = JSON.parse(localStorage.getItem(KEY)) || null;
+    } catch (e) { state = null; }
+    if (!state) state = { expenses: [], income: [], budgets: [], friends: [], shares: [], seq: 1 };
+    if (!state.seq) state.seq = 1;
+    return state;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function uid() { var s = load(); s.seq += 1; return s.seq; }
+
+  /* ---------- language & theme ---------- */
+  function lang() {
+    var l = "te";
+    try { l = localStorage.getItem(LANG_KEY) || "te"; } catch (e) {}
+    return (l === "en") ? "en" : "te";
+  }
+  function setLang(l) {
+    try { localStorage.setItem(LANG_KEY, l); } catch (e) {}
+    applyI18n();
+    document.dispatchEvent(new CustomEvent("paisal:lang"));
+  }
+  function t(key, vars) {
+    var pack = TEXT[lang()] || TEXT.te;
+    var s = (pack[key] !== undefined) ? pack[key] : (TEXT.en[key] !== undefined ? TEXT.en[key] : key);
+    if (vars) s = String(s).replace(/\{(\w+)\}/g, function (_, k) { return vars[k] !== undefined ? vars[k] : ""; });
+    return s;
+  }
+  function applyI18n() {
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      el.textContent = t(el.getAttribute("data-i18n"));
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach(function (el) {
+      el.innerHTML = t(el.getAttribute("data-i18n-html"));
+    });
+    var lb = document.getElementById("langBtn");
+    if (lb) lb.textContent = (lang() === "te") ? "English" : "Tenglish";
+    document.documentElement.setAttribute("lang", lang() === "te" ? "te" : "en");
+  }
+  function theme() {
+    var th = "light";
+    try { th = localStorage.getItem(THEME_KEY) || "light"; } catch (e) {}
+    return th === "dark" ? "dark" : "light";
+  }
+  function setTheme(th) {
+    document.documentElement.setAttribute("data-theme", th);
+    try { localStorage.setItem(THEME_KEY, th); } catch (e) {}
+    var b = document.getElementById("themeBtn");
+    if (b) b.textContent = th === "dark" ? "☀" : "☾";
+  }
+
+  /* ---------- money & dates ---------- */
+  function money(n) {
+    var v = Number(n) || 0;
+    return "₹" + v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function money0(n) {
+    var v = Number(n) || 0;
+    return "₹" + Math.round(v).toLocaleString("en-IN");
+  }
+  function todayISO() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function parseISO(s) { var p = String(s).split("-"); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
+  function fmtDate(iso) {
+    var d = parseISO(iso);
+    return d.getDate() + " " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()];
+  }
+  function inRange(iso, from, to) { return iso >= from && iso <= to; }
+
+  /* ---------- calculations ---------- */
+  function shareSum(expenseId) {
+    var s = load();
+    return s.shares.filter(function (x) { return x.expenseId === expenseId; })
+      .reduce(function (a, x) { return a + Number(x.amount); }, 0);
+  }
+  function myShare(e) { return Math.max(Number(e.amount) - shareSum(e.id), 0); }
+
+  function periodStats(from, to) {
+    var s = load();
+    var total = 0, by = {};
+    s.expenses.forEach(function (e) {
+      if (!inRange(e.date, from, to)) return;
+      var mine = myShare(e);
+      total += mine;
+      if (!by[e.category]) by[e.category] = { amount: 0, n: 0 };
+      by[e.category].amount += mine;
+      by[e.category].n += 1;
+    });
+    return { total: total, by: by };
+  }
+  function incomeIn(from, to) {
+    return load().income.filter(function (i) { return inRange(i.date, from, to); })
+      .reduce(function (a, i) { return a + Number(i.amount); }, 0);
+  }
+  function budgetTotal() {
+    return load().budgets.reduce(function (a, b) { return a + Number(b.limit); }, 0);
+  }
+  function monthBounds() {
+    var d = new Date();
+    var y = d.getFullYear(), m = d.getMonth();
+    var from = y + "-" + String(m + 1).padStart(2, "0") + "-01";
+    var last = new Date(y, m + 1, 0).getDate();
+    var to = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(last).padStart(2, "0");
+    return { from: from, to: to, daysLeft: last - d.getDate() + 1, daysInMonth: last };
+  }
+  function streak() {
+    var s = load();
+    var dates = {};
+    s.expenses.forEach(function (e) { dates[e.date] = true; });
+    var n = 0, d = new Date();
+    for (;;) {
+      var iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      if (!dates[iso]) break;
+      n += 1;
+      d.setDate(d.getDate() - 1);
+      if (n > 400) break;
+    }
+    return n;
+  }
+
+  function monthSummary() {
+    var b = monthBounds();
+    var st = periodStats(b.from, b.to);
+    var inc = incomeIn(b.from, b.to);
+    var bt = budgetTotal();
+    var hasBudget = bt > 0;
+    var left = hasBudget ? Math.max(bt - st.total, 0) : 0;
+    var daily = hasBudget ? left / b.daysLeft : 0;
+    var pct = hasBudget ? Math.min(100, Math.round(st.total / bt * 100)) : 0;
+    var over = hasBudget && st.total > bt;
+    return {
+      spent: st.total, by: st.by, income: inc, saved: inc - st.total, hasIncome: inc > 0,
+      budget: bt, hasBudget: hasBudget, left: left, daily: daily, pct: pct, over: over,
+      daysLeft: b.daysLeft, from: b.from, to: b.to
+    };
+  }
+
+  function insights() {
+    var m = monthSummary();
+    var tips = [];
+    if (m.hasBudget) {
+      if (m.over) tips.push(t("tipOver", { amt: money(m.spent - m.budget), n: m.daysLeft }));
+      else tips.push(t("tipLeft", { amt: money(m.left), n: m.daysLeft }));
+    } else {
+      tips.push(t("tipNoBudget"));
+    }
+    if (m.spent > 0) {
+      var top = Object.keys(m.by).sort(function (a, b) { return m.by[b].amount - m.by[a].amount; })[0];
+      if (top) tips.push(t("tipTop", { name: top, p: Math.round(m.by[top].amount / m.spent * 100), amt: money(m.by[top].amount) }));
+    } else {
+      tips.push(t("tipNoSpend"));
+    }
+    return tips.slice(0, 3);
+  }
+
+  /* ---------- chrome (top bar + tabs) ---------- */
+  var TABS = ["home", "income", "budgets", "friends", "split", "report", "views", "privacy", "feedback"];
+  var TAB_KEYS = { home: "home", income: "income", budgets: "budgets", friends: "friends", split: "split",
+    report: "report", views: "views", privacy: "privacy", feedback: "feedback" };
+
+  function chrome(active) {
+    var host = document.getElementById("chrome");
+    if (!host) return;
+    var tabs = TABS.map(function (p) {
+      return '<button type="button" class="tab' + (p === active ? " on" : "") + '" data-view="' + p + '">' + t(TAB_KEYS[p]) + "</button>";
+    }).join("");
+    host.innerHTML =
+      '<div class="wrap">' +
+        '<div class="top">' +
+          '<a class="brand" href="#home"><span class="mark">₹</span><b>Paisal Eda?</b></a>' +
+          '<div class="top-actions">' +
+            '<button type="button" class="icon-btn" id="themeBtn" aria-label="Theme">' + (theme() === "dark" ? "☀" : "☾") + "</button>" +
+            '<button type="button" class="icon-btn" id="langBtn" aria-label="Language">' + (lang() === "te" ? "English" : "Tenglish") + "</button>" +
+          "</div>" +
+        "</div>" +
+        '<nav class="tabs" aria-label="Pages">' + tabs + "</nav>" +
+      "</div>";
+    document.getElementById("themeBtn").addEventListener("click", function () {
+      setTheme(theme() === "dark" ? "light" : "dark");
+    });
+    document.getElementById("langBtn").addEventListener("click", function () {
+      setLang(lang() === "te" ? "en" : "te");
+    });
+    host.querySelectorAll(".tab").forEach(function (b) {
+      b.addEventListener("click", function () { location.hash = "#" + b.getAttribute("data-view"); });
+    });
+  }
+
+  function days(n) {
+    if (lang() === "te") return n === 1 ? "1 roju" : n + " rojulu";
+    return n === 1 ? "1 day" : n + " days";
+  }
+
+  function toast(msg) {
+    var el = document.getElementById("toast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "toast"; el.className = "toast"; el.setAttribute("role", "status");
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.classList.remove("show"); }, 1700);
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function catMeta(name) {
+    var c = CATS.filter(function (x) { return x.name === name; })[0];
+    return c || { name: name, icon: "💸", color: "#d9c7ff" };
+  }
+
+  function init(active, render) {
+    setTheme(theme());
+    chrome(active);
+    applyI18n();
+    if (render) render();
+    document.addEventListener("paisal:lang", function () { if (render) render(); });
+  }
+
+  return {
+    CATS: CATS, load: load, save: save, uid: uid, t: t, lang: lang, applyI18n: applyI18n,
+    money: money, money0: money0, todayISO: todayISO, fmtDate: fmtDate, parseISO: parseISO,
+    myShare: myShare, shareSum: shareSum, periodStats: periodStats, incomeIn: incomeIn,
+    monthBounds: monthBounds, monthSummary: monthSummary, streak: streak, insights: insights,
+    init: init, toast: toast, days: days, esc: esc, catMeta: catMeta, chrome: chrome, setTheme: setTheme, theme: theme
+  };
+})();
+
+</script>
+
+<script>
+(function () {
+  "use strict";
+
+  var CATS = P.CATS;
+  var VIEWS = ["home", "add", "income", "budgets", "friends", "split", "report", "views", "privacy", "feedback"];
+  var current = "home";
+  var editId = null;
+  var budgetEditId = null;
+  var splitChosen = {};
+  var viewPeriod = "week";
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------------- router ---------------- */
+  function show(name) {
+    if (VIEWS.indexOf(name) < 0) name = "home";
+    current = name;
+    VIEWS.forEach(function (v) {
+      var el = $("view-" + v);
+      if (el) el.classList.toggle("on", v === name);
+    });
+    P.chrome(name);
+    P.applyI18n();
+    renderAll();
+    window.scrollTo(0, 0);
+  }
+  function go(name) { location.hash = "#" + name; }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-go]");
+    if (t) go(t.getAttribute("data-go"));
+  });
+
+  window.addEventListener("hashchange", function () {
+    show((location.hash || "#home").replace("#", "").split("?")[0]);
+  });
+
+  /* ---------------- render everything for the current view ---------------- */
+  function renderAll() {
+    if (current === "home") renderHome();
+    else if (current === "add") renderAdd();
+    else if (current === "income") renderIncome();
+    else if (current === "budgets") renderBudgets();
+    else if (current === "friends") renderFriends();
+    else if (current === "split") renderSplit();
+    else if (current === "report") renderReport();
+    else if (current === "views") renderViews();
+    else if (current === "privacy") renderPrivacy();
+    else if (current === "feedback") renderFeedback();
+  }
+
+  /* ---------------- HOME ---------------- */
+  function renderHome() {
+    var m = P.monthSummary();
+    var s = P.load();
+
+    var savedHtml = m.hasIncome
+      ? '<span class="v' + (m.saved < 0 ? ' neg' : '') + '">' + P.money(m.saved) + '</span>'
+      : '<button type="button" class="v ask linkish" data-go="income" data-i18n="savedNone">' + P.t("savedNone") + '</button>';
+
+    var note = !m.hasBudget ? P.t("noBudget")
+      : (m.over ? P.t("overNote", { amt: P.money(m.spent - m.budget) })
+                : P.t("leftNote", { amt: P.money(m.left), n: m.daysLeft }));
+
+    $("heroCard").innerHTML =
+      '<div class="lbl" data-i18n="dailyAvg">' + P.t("dailyAvg") + '</div>' +
+      '<div class="big">' + (m.hasBudget ? P.money0(m.daily) : "—") + '</div>' +
+      '<p class="note">' + P.esc(note) + '</p>' +
+      '<div class="hc-pair">' +
+        '<div class="hc-cell"><span class="k" data-i18n="spentLbl">' + P.t("spentLbl") + '</span><span class="v">' + P.money(m.spent) + '</span></div>' +
+        '<div class="hc-cell"><span class="k" data-i18n="savedLbl">' + P.t("savedLbl") + '</span>' + savedHtml + '</div>' +
+      '</div>' +
+      '<div class="track' + (m.over ? ' is-over' : '') + '"><span class="fill" style="width:' + m.pct + '%"></span></div>' +
+      '<div class="foot">' +
+        '<span>' + P.t("budgetUsed", { p: m.pct }) + '</span>' +
+        '<span>' + (m.over ? '<b class="over-tag" data-i18n="overBudget">' + P.t("overBudget") + '</b> · ' : '') +
+          (m.hasBudget ? P.t("ofBudget", { amt: P.money0(m.budget) }) : "—") + '</span>' +
+      '</div>';
+
+    $("tips").innerHTML = P.insights().map(function (x) { return "<li>" + P.esc(x) + "</li>"; }).join("");
+
+    var st = P.streak();
+    $("tiles").innerHTML =
+      '<div class="tile"><div class="lbl">' + P.t("tileSpent") + '</div><div class="val">' + P.money(m.spent) + '</div></div>' +
+      '<div class="tile"><div class="lbl">' + P.t("tileLeft") + '</div><div class="val">' + (m.hasBudget ? P.money(m.left) : "—") + '</div></div>' +
+      '<div class="tile"><div class="lbl">' + P.t("incomeTitle") + '</div><div class="val">' + P.money(m.income) + '</div></div>' +
+      '<div class="tile"><div class="lbl">' + P.t("tileStreak") + '</div><div class="val">' + st + '</div><div class="tiny">' + P.days(st) + '</div></div>';
+
+    var cats = Object.keys(m.by).sort(function (a, b) { return m.by[b].amount - m.by[a].amount; });
+    $("catBody").innerHTML = cats.length
+      ? cats.map(function (c) {
+          return "<tr><td>" + P.esc(c) + "</td><td class='num'>" + P.money(m.by[c].amount) + "</td><td class='num'>" + m.by[c].n + "</td></tr>";
+        }).join("")
+      : "<tr><td colspan='3' class='hint'>" + P.t("empty") + "</td></tr>";
+
+    var list = s.expenses.slice().sort(function (a, b) { return b.date < a.date ? -1 : b.date > a.date ? 1 : b.id - a.id; }).slice(0, 12);
+    var host = $("expList");
+    if (!list.length) {
+      host.innerHTML = '<div class="empty">' + P.t("empty") + "</div>";
+    } else {
+      host.innerHTML = list.map(function (e) {
+        var meta = P.catMeta(e.category);
+        var mine = P.myShare(e);
+        var split = mine < Number(e.amount) - 0.001;
+        return '<div class="row">' +
+          '<span class="emo" style="background:' + meta.color + '">' + meta.icon + '</span>' +
+          '<div class="main"><div class="note">' + P.esc(e.note || e.category) + '</div>' +
+          '<div class="meta">' + P.fmtDate(e.date) + ' · ' + P.esc(e.category) + (split ? ' · split · ' + P.money(mine) : '') + '</div></div>' +
+          '<span class="amt">' + P.money(e.amount) + '</span>' +
+          '<button class="btn sm" type="button" data-edit="' + e.id + '">' + P.t("edit") + '</button>' +
+          '<button class="btn sm danger" type="button" data-del="' + e.id + '">' + P.t("delete") + '</button>' +
+          '</div>';
+      }).join("");
+      host.querySelectorAll("[data-edit]").forEach(function (b) {
+        b.addEventListener("click", function () { editId = Number(b.getAttribute("data-edit")); go("add"); });
+      });
+      host.querySelectorAll("[data-del]").forEach(function (b) {
+        b.addEventListener("click", function () {
+          if (!confirm(P.t("confirmDelete"))) return;
+          var id = Number(b.getAttribute("data-del"));
+          s.expenses = s.expenses.filter(function (x) { return x.id !== id; });
+          s.shares = s.shares.filter(function (x) { return x.expenseId !== id; });
+          P.save(); P.toast(P.t("deleted")); renderHome();
+        });
+      });
+    }
+
+    var bars = $("budgetBars");
+    if (!s.budgets.length) {
+      bars.innerHTML = '<div class="empty">' + P.t("noBudget") + "</div>";
+    } else {
+      bars.innerHTML = s.budgets.map(function (b) {
+        var spent = (m.by[b.category] && m.by[b.category].amount) || 0;
+        var pct = Math.min(100, Math.round(spent / Number(b.limit) * 100));
+        var over = spent > Number(b.limit);
+        var meta = P.catMeta(b.category);
+        return '<div style="margin-bottom:12px">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:.9rem">' +
+          '<span>' + meta.icon + ' ' + P.esc(b.category) + '</span><span>' + P.money(spent) + ' / ' + P.money0(b.limit) + '</span></div>' +
+          '<div class="track' + (over ? ' is-over' : '') + '"><span class="fill" style="width:' + pct + '%"></span></div></div>';
+      }).join("");
+    }
+  }
+
+  /* ---------------- ADD / EDIT ---------------- */
+  var addCatsDone = false;
+  function fillCatSelect(sel) {
+    if (!sel.options.length) {
+      CATS.forEach(function (c) {
+        var o = document.createElement("option");
+        o.value = c.name; o.textContent = c.name;
+        sel.appendChild(o);
+      });
+    }
+  }
+  function renderAdd() {
+    var s = P.load();
+    fillCatSelect($("addCat"));
+    var editing = editId ? s.expenses.filter(function (e) { return e.id === editId; })[0] : null;
+    $("addTitle").textContent = P.t(editing ? "editExpenseTitle" : "addExpenseTitle");
+    $("addDate").value = editing ? editing.date : (($("addDate").value || P.todayISO()));
+    if (editing) {
+      $("addAmount").value = editing.amount;
+      $("addCat").value = editing.category;
+      $("addNote").value = editing.note || "";
+    } else if (!$("addAmount").value && !editId) {
+      $("addDate").value = P.todayISO();
+    }
+  }
+  $("addForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var s = P.load();
+    var amount = parseFloat($("addAmount").value);
+    var err = $("addErr");
+    if (!amount || amount <= 0) { err.textContent = P.lang() === "te" ? "Sariyaina amount pettandi." : "Enter a valid amount."; return; }
+    err.textContent = "";
+    var data = {
+      amount: Math.round(amount * 100) / 100,
+      category: $("addCat").value,
+      date: $("addDate").value || P.todayISO(),
+      note: $("addNote").value.trim()
+    };
+    if (editId) {
+      var ex = s.expenses.filter(function (e) { return e.id === editId; })[0];
+      if (ex) Object.assign(ex, data);
+      editId = null;
+    } else {
+      data.id = P.uid();
+      s.expenses.push(data);
+    }
+    P.save();
+    $("addAmount").value = ""; $("addNote").value = "";
+    go("home");
+  });
+
+  /* ---------------- INCOME ---------------- */
+  function renderIncome() {
+    var s = P.load();
+    if (!$("incDate").value) $("incDate").value = P.todayISO();
+    var host = $("incList");
+    var rows = s.income.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    if (!rows.length) { host.innerHTML = '<div class="empty">' + P.t("emptyIncome") + "</div>"; return; }
+    host.innerHTML = rows.map(function (i) {
+      return '<div class="row">' +
+        '<span class="emo" style="background:var(--lime)">💰</span>' +
+        '<div class="main"><div class="note">' + P.esc(i.source || P.t("incomeTitle")) + '</div>' +
+        '<div class="meta">' + P.fmtDate(i.date) + '</div></div>' +
+        '<span class="amt in">' + P.money(i.amount) + '</span>' +
+        '<button class="btn sm danger" type="button" data-del="' + i.id + '">' + P.t("delete") + '</button>' +
+        '</div>';
+    }).join("");
+    host.querySelectorAll("[data-del]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (!confirm(P.t("confirmDelete"))) return;
+        var id = Number(b.getAttribute("data-del"));
+        s.income = s.income.filter(function (x) { return x.id !== id; });
+        P.save(); P.toast(P.t("deleted")); renderIncome();
+      });
+    });
+  }
+  $("incForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var s = P.load();
+    var amount = parseFloat($("incAmount").value);
+    var err = $("incErr");
+    if (!amount || amount <= 0) { err.textContent = P.lang() === "te" ? "Sariyaina amount pettandi." : "Enter a valid amount."; return; }
+    err.textContent = "";
+    s.income.push({
+      id: P.uid(), amount: Math.round(amount * 100) / 100,
+      source: $("incSource").value.trim() || "income",
+      date: $("incDate").value || P.todayISO()
+    });
+    P.save();
+    $("incAmount").value = ""; $("incSource").value = "";
+    renderIncome();
+  });
+
+  /* ---------------- BUDGETS ---------------- */
+  function renderBudgets() {
+    var s = P.load();
+    fillCatSelect($("budCat"));
+    $("budCancel").hidden = !budgetEditId;
+    var host = $("budList");
+    if (!s.budgets.length) { host.innerHTML = '<div class="empty">' + P.t("noBudget") + "</div>"; return; }
+    host.innerHTML = s.budgets.map(function (b) {
+      var meta = P.catMeta(b.category);
+      return '<div class="row">' +
+        '<span class="emo" style="background:' + meta.color + '">' + meta.icon + '</span>' +
+        '<div class="main"><div class="note">' + P.esc(b.category) + '</div>' +
+        '<div class="meta">' + P.t("limit") + '</div></div>' +
+        '<span class="amt">' + P.money0(b.limit) + '</span>' +
+        '<button class="btn sm" type="button" data-edit="' + b.id + '">' + P.t("edit") + '</button>' +
+        '<button class="btn sm danger" type="button" data-del="' + b.id + '">' + P.t("delete") + '</button>' +
+        '</div>';
+    }).join("");
+    host.querySelectorAll("[data-edit]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = Number(btn.getAttribute("data-edit"));
+        var b = s.budgets.filter(function (x) { return x.id === id; })[0];
+        if (!b) return;
+        budgetEditId = id;
+        $("budCat").value = b.category;
+        $("budLimit").value = b.limit;
+        window.scrollTo(0, 0);
+        renderBudgets();
+      });
+    });
+    host.querySelectorAll("[data-del]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!confirm(P.t("confirmDelete"))) return;
+        var id = Number(btn.getAttribute("data-del"));
+        s.budgets = s.budgets.filter(function (x) { return x.id !== id; });
+        if (budgetEditId === id) budgetEditId = null;
+        P.save(); P.toast(P.t("deleted")); renderBudgets();
+      });
+    });
+  }
+  $("budCancel").addEventListener("click", function () {
+    budgetEditId = null; $("budLimit").value = ""; renderBudgets();
+  });
+  $("budForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var s = P.load();
+    var limit = parseFloat($("budLimit").value);
+    var err = $("budErr");
+    if (!limit || limit <= 0) { err.textContent = P.lang() === "te" ? "Sariyaina limit pettandi." : "Enter a valid limit."; return; }
+    var cat = $("budCat").value;
+    var clash = s.budgets.filter(function (b) { return b.category === cat && b.id !== budgetEditId; })[0];
+    if (clash) { err.textContent = P.lang() === "te" ? "Ee category ki budget already undi." : "A budget for this category already exists."; return; }
+    err.textContent = "";
+    if (budgetEditId) {
+      var b = s.budgets.filter(function (x) { return x.id === budgetEditId; })[0];
+      if (b) { b.category = cat; b.limit = limit; }
+      budgetEditId = null;
+    } else {
+      s.budgets.push({ id: P.uid(), category: cat, limit: limit });
+    }
+    P.save();
+    $("budLimit").value = "";
+    P.toast(P.t("budgetSaved"));
+    renderBudgets();
+  });
+
+  /* ---------------- FRIENDS ---------------- */
+  function renderFriends() {
+    var s = P.load();
+    var host = $("frList");
+    if (!s.friends.length) { host.innerHTML = '<div class="empty">' + P.t("emptyFriends") + "</div>"; return; }
+    host.innerHTML = s.friends.map(function (f) {
+      var total = s.shares.filter(function (x) { return x.friendId === f.id; })
+        .reduce(function (a, x) { return a + Number(x.amount); }, 0);
+      var n = s.shares.filter(function (x) { return x.friendId === f.id; }).length;
+      return '<div class="row">' +
+        '<span class="emo" style="background:var(--sky)">👥</span>' +
+        '<div class="main"><div class="note">' + P.esc(f.name) + '</div>' +
+        '<div class="meta">' + (n ? n + ' · ' + P.money(total) : '—') + '</div></div>' +
+        '<button class="btn sm danger" type="button" data-del="' + f.id + '">' + P.t("delete") + '</button>' +
+        '</div>';
+    }).join("");
+    host.querySelectorAll("[data-del]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (!confirm(P.t("confirmDelete"))) return;
+        var id = Number(btn.getAttribute("data-del"));
+        s.friends = s.friends.filter(function (x) { return x.id !== id; });
+        s.shares = s.shares.filter(function (x) { return x.friendId !== id; });
+        P.save(); P.toast(P.t("deleted")); renderFriends();
+      });
+    });
+  }
+  $("frForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var s = P.load();
+    var name = $("frName").value.trim();
+    var err = $("frErr");
+    if (!name) { err.textContent = P.lang() === "te" ? "Peru pettandi." : "Enter a name."; return; }
+    err.textContent = "";
+    s.friends.push({ id: P.uid(), name: name });
+    P.save();
+    $("frName").value = "";
+    renderFriends();
+  });
+
+  /* ---------------- SPLIT ---------------- */
+  function renderSplit() {
+    var s = P.load();
+    fillCatSelect($("spCat"));
+    if (!$("spDate").value) $("spDate").value = P.todayISO();
+    var host = $("spFriends");
+    if (!s.friends.length) {
+      host.innerHTML = "";
+      $("spNoFriends").style.display = "block";
+      return;
+    }
+    $("spNoFriends").style.display = "none";
+    host.innerHTML = s.friends.map(function (f) {
+      return '<button type="button" class="chip' + (splitChosen[f.id] ? " on" : "") + '" data-fid="' + f.id + '" aria-pressed="' + (splitChosen[f.id] ? "true" : "false") + '">' + P.esc(f.name) + '</button>';
+    }).join("");
+    host.querySelectorAll("[data-fid]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var id = Number(b.getAttribute("data-fid"));
+        if (splitChosen[id]) delete splitChosen[id]; else splitChosen[id] = true;
+        renderSplit(); updateSplitPreview();
+      });
+    });
+    updateSplitPreview();
+  }
+  function updateSplitPreview() {
+    var amount = parseFloat($("spAmount").value) || 0;
+    var ids = Object.keys(splitChosen);
+    var el = $("spPreview");
+    if (!amount || !ids.length) { el.textContent = ""; return; }
+    var each = Math.round(amount / (ids.length + 1) * 100) / 100;
+    el.textContent = P.lang() === "te"
+      ? "Mee share " + P.money(each) + " · friends " + P.money(each) + " each"
+      : "Your share " + P.money(each) + " · friends " + P.money(each) + " each";
+  }
+  $("spAmount").addEventListener("input", updateSplitPreview);
+  $("splitForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var s = P.load();
+    var err = $("spErr");
+    var amount = parseFloat($("spAmount").value);
+    var ids = Object.keys(splitChosen);
+    if (!amount || amount <= 0) { err.textContent = P.lang() === "te" ? "Sariyaina amount pettandi." : "Enter a valid amount."; return; }
+    if (!ids.length) { err.textContent = P.lang() === "te" ? "Okka friend aina select cheyandi." : "Pick at least one friend."; return; }
+    err.textContent = "";
+    var expense = {
+      id: P.uid(), amount: Math.round(amount * 100) / 100, category: $("spCat").value,
+      date: $("spDate").value || P.todayISO(), note: $("spNote").value.trim() || "split"
+    };
+    s.expenses.push(expense);
+    var cents = Math.round(expense.amount * 100);
+    var n = ids.length + 1;
+    var base = Math.floor(cents / n), rest = cents - base * n, first = true;
+    ids.forEach(function (fid) {
+      var c = base + (first ? rest : 0); first = false;
+      s.shares.push({ id: P.uid(), expenseId: expense.id, friendId: Number(fid), amount: c / 100 });
+    });
+    P.save();
+    splitChosen = {};
+    $("spAmount").value = ""; $("spNote").value = "";
+    go("home");
+  });
+
+  /* ---------------- REPORT ---------------- */
+  function renderReport() {
+    var s = P.load();
+    var m = P.monthSummary();
+    var b = P.monthBounds();
+    $("repMonth").textContent = P.parseISO(b.from).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+
+    $("repTotals").innerHTML =
+      '<div class="tile"><div class="lbl">' + P.t("tileSpent") + '</div><div class="val">' + P.money(m.spent) + '</div></div>' +
+      '<div class="tile"><div class="lbl">' + P.t("incomeTitle") + '</div><div class="val">' + P.money(m.income) + '</div></div>' +
+      '<div class="tile"><div class="lbl">' + P.t("savedLbl") + '</div><div class="val">' + (m.hasIncome ? P.money(m.saved) : "—") + '</div></div>' +
+      '<div class="tile"><div class="lbl">' + P.t("tileLeft") + '</div><div class="val">' + (m.hasBudget ? P.money(m.left) : "—") + '</div></div>';
+
+    var cats = Object.keys(m.by).sort(function (a, c) { return m.by[c].amount - m.by[a].amount; });
+    $("repCat").innerHTML = cats.length
+      ? cats.map(function (c) {
+          return "<tr><td>" + P.esc(c) + "</td><td class='num'>" + P.money(m.by[c].amount) + "</td><td class='num'>" + m.by[c].n + "</td></tr>";
+        }).join("")
+      : "<tr><td colspan='3' class='hint'>" + P.t("noExpensesMonth") + "</td></tr>";
+
+    if (!s.budgets.length) {
+      $("repAlerts").innerHTML = '<div class="empty">' + P.t("noBudget") + "</div>";
+    } else {
+      $("repAlerts").innerHTML = s.budgets.map(function (bd) {
+        var spent = (m.by[bd.category] && m.by[bd.category].amount) || 0;
+        var pct = Math.round(spent / Number(bd.limit) * 100);
+        var over = spent > Number(bd.limit);
+        var meta = P.catMeta(bd.category);
+        return '<div style="margin-bottom:12px">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:.9rem">' +
+          '<span>' + meta.icon + ' ' + P.esc(bd.category) + '</span><span>' + P.money(spent) + ' / ' + P.money0(bd.limit) + ' · ' + pct + '%</span></div>' +
+          '<div class="track' + (over ? ' is-over' : '') + '"><span class="fill" style="width:' + Math.min(100, pct) + '%"></span></div>' +
+          (over ? '<div class="hint" style="margin-top:4px"><b class="over-tag">' + P.t("overBudget") + '</b> ' + pct + '%</div>' : '') +
+          '</div>';
+      }).join("");
+    }
+
+    var monthExps = s.expenses.filter(function (e) { return e.date >= b.from && e.date <= b.to; });
+    var biggest = monthExps.slice().sort(function (a, c) { return c.amount - a.amount; })[0];
+    var avg = m.spent / Math.max(1, new Date().getDate());
+    $("repExtras").innerHTML =
+      '<div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:6px"><span>' + P.t("biggest") + '</span><b>' +
+        (biggest ? P.money(biggest.amount) + ' · ' + P.esc(biggest.category) : "—") + '</b></div>' +
+      '<div style="display:flex;justify-content:space-between;gap:10px"><span>' + P.t("avgDaily") + '</span><b>' + P.money(avg) + '</b></div>';
+  }
+  $("csvBtn").addEventListener("click", function () {
+    var s = P.load();
+    var lines = ["date,category,note,amount"];
+    s.expenses.forEach(function (e) {
+      lines.push([e.date, e.category, '"' + String(e.note || "").replace(/"/g, '""') + '"', Number(e.amount).toFixed(2)].join(","));
+    });
+    var blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "paisal-expenses.csv";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  });
+
+  /* ---------------- VIEWS ---------------- */
+  function iso(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function windowFor(p) {
+    var today = new Date();
+    var start;
+    if (p === "month") start = new Date(today.getFullYear(), today.getMonth(), 1);
+    else { start = new Date(today); start.setDate(today.getDate() - 6); }
+    var days = Math.round((today - start) / 86400000) + 1;
+    var prevEnd = new Date(start); prevEnd.setDate(prevEnd.getDate() - 1);
+    var prevStart = new Date(prevEnd); prevStart.setDate(prevStart.getDate() - (days - 1));
+    return { from: iso(start), to: iso(today), pFrom: iso(prevStart), pTo: iso(prevEnd) };
+  }
+  function renderViews() {
+    var w = windowFor(viewPeriod);
+    var cur = P.periodStats(w.from, w.to);
+    var prev = P.periodStats(w.pFrom, w.pTo);
+
+    document.querySelectorAll("#vwToggle .chip").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-p") === viewPeriod);
+      b.setAttribute("aria-selected", b.getAttribute("data-p") === viewPeriod ? "true" : "false");
+    });
+    $("vwRange").textContent = P.fmtDate(w.from) + " – " + P.fmtDate(w.to) + " · " + P.t("prev") + " " + P.fmtDate(w.pFrom) + " – " + P.fmtDate(w.pTo);
+
+    var diff = cur.total - prev.total;
+    var pct = prev.total > 0 ? Math.round(diff / prev.total * 100) : null;
+    $("vwTotals").innerHTML =
+      '<div class="tile"><div class="lbl">' + P.t("tileSpent") + '</div><div class="val">' + P.money(cur.total) + '</div></div>' +
+      '<div class="tile"><div class="lbl">' + P.t("prev") + '</div><div class="val">' + P.money(prev.total) + '</div></div>' +
+      '<div class="tile"><div class="lbl">' + P.t("change") + '</div><div class="val ' + (diff > 0 ? "up" : diff < 0 ? "down" : "") + '">' +
+        (prev.total > 0 ? (diff > 0 ? "+" : diff < 0 ? "−" : "") + P.money(Math.abs(diff)) + (pct !== null ? " · " + pct + "%" : "") : "—") + '</div></div>';
+
+    var names = {};
+    Object.keys(cur.by).forEach(function (k) { names[k] = true; });
+    Object.keys(prev.by).forEach(function (k) { names[k] = true; });
+    var list = Object.keys(names).sort(function (a, b) { return (cur.by[b] ? cur.by[b].amount : 0) - (cur.by[a] ? cur.by[a].amount : 0); });
+
+    $("vwRows").innerHTML = list.length
+      ? list.map(function (n) {
+          var now = cur.by[n] ? cur.by[n].amount : 0;
+          var before = prev.by[n] ? prev.by[n].amount : 0;
+          var d = now - before;
+          var share = cur.total > 0 ? Math.round(now / cur.total * 100) : 0;
+          var cls = d > 0 ? "up" : d < 0 ? "down" : "";
+          return "<tr><td>" + P.esc(n) + " <span class='hint'>· " + share + "%</span></td>" +
+            "<td class='num'>" + P.money(now) + "</td><td class='num'>" + P.money(before) + "</td>" +
+            "<td class='num " + cls + "'>" + (d > 0 ? "+" : d < 0 ? "−" : "") + P.money(Math.abs(d)) + "</td></tr>";
+        }).join("")
+      : "<tr><td colspan='4' class='hint'>" + P.t("noRows") + "</td></tr>";
+    $("vwNoPrev").hidden = prev.total > 0;
+  }
+  $("vwToggle").addEventListener("click", function (e) {
+    var b = e.target.closest(".chip");
+    if (!b) return;
+    viewPeriod = b.getAttribute("data-p");
+    renderViews();
+  });
+
+  /* ---------------- PRIVACY ---------------- */
+  function renderPrivacy() {
+    var s = P.load();
+    $("storedCount").textContent = (P.lang() === "te"
+      ? "Ippudu store ayyindi: " + s.expenses.length + " expenses, " + s.income.length + " income, " +
+        s.budgets.length + " budgets, " + s.friends.length + " friends."
+      : "Currently stored: " + s.expenses.length + " expenses, " + s.income.length + " income, " +
+        s.budgets.length + " budgets, " + s.friends.length + " friends.");
+  }
+  $("clearBtn").addEventListener("click", function () {
+    if (!confirm(P.t("confirmDelete"))) return;
+    try {
+      localStorage.removeItem("paisal-demo-v1");
+      localStorage.removeItem("paisal-feedback-draft");
+    } catch (e) {}
+    P.toast(P.t("cleared"));
+    renderPrivacy();
+  });
+
+  /* ---------------- FEEDBACK ---------------- */
+  var TO = "jsivaramateja1@gmail.com";
+  var SUBJECT = "Paisal Eda? — my feedback";
+  var DRAFT_KEY = "paisal-feedback-draft";
+  var fb = { rating: 0, chips: [], name: "", good: "", bad: "", next: "" };
+  var RATING_WORDS = { 1: "1 — not good", 2: "2 — needs work", 3: "3 — okay", 4: "4 — good", 5: "5 — super" };
+
+  function fbMessage() {
+    var lines = [];
+    lines.push("Paisal Eda? — feedback");
+    if (fb.name.trim()) lines.push("Name: " + fb.name.trim());
+    lines.push("Rating: " + (fb.rating ? RATING_WORDS[fb.rating] : "not rated"));
+    lines.push("Quick impression: " + (fb.chips.length ? fb.chips.join(", ") : "—"));
+    lines.push("");
+    lines.push("What worked well: " + (fb.good.trim() || "—"));
+    lines.push("Confusing or broken: " + (fb.bad.trim() || "—"));
+    lines.push("What to add next: " + (fb.next.trim() || "—"));
+    return lines.join("\n");
+  }
+  function fbPaint() {
+    document.querySelectorAll("#fbStars .star").forEach(function (b) {
+      b.setAttribute("aria-pressed", Number(b.getAttribute("data-v")) <= fb.rating ? "true" : "false");
+    });
+    $("fbRatingText").textContent = fb.rating ? RATING_WORDS[fb.rating] : "Not rated yet";
+    document.querySelectorAll("#fbChips .chip").forEach(function (b) {
+      b.setAttribute("aria-pressed", fb.chips.indexOf(b.getAttribute("data-v")) >= 0 ? "true" : "false");
+    });
+    $("fbPreview").textContent = fbMessage();
+  }
+  function fbSave() { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(fb)); } catch (e) {} }
+  function fbLoad() {
+    try {
+      var raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      fb.rating = Number(d.rating) || 0;
+      fb.chips = Array.isArray(d.chips) ? d.chips : [];
+      fb.name = d.name || ""; fb.good = d.good || ""; fb.bad = d.bad || ""; fb.next = d.next || "";
+      $("fbName").value = fb.name; $("fbGood").value = fb.good; $("fbBad").value = fb.bad; $("fbNext").value = fb.next;
+    } catch (e) {}
+  }
+  function renderFeedback() { fbPaint(); }
+
+  $("fbStars").addEventListener("click", function (e) {
+    var b = e.target.closest(".star");
+    if (!b) return;
+    fb.rating = Number(b.getAttribute("data-v"));
+    fbPaint(); fbSave();
+  });
+  $("fbChips").addEventListener("click", function (e) {
+    var b = e.target.closest(".chip");
+    if (!b) return;
+    var v = b.getAttribute("data-v");
+    var i = fb.chips.indexOf(v);
+    if (i >= 0) fb.chips.splice(i, 1); else fb.chips.push(v);
+    fbPaint(); fbSave();
+  });
+  [["fbName", "name"], ["fbGood", "good"], ["fbBad", "bad"], ["fbNext", "next"]].forEach(function (pair) {
+    $(pair[0]).addEventListener("input", function () {
+      fb[pair[1]] = $(pair[0]).value;
+      fbPaint(); fbSave();
+    });
+  });
+  $("fbCopy").addEventListener("click", function () {
+    var text = fbMessage();
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); P.toast("Copied — paste it in WhatsApp"); }
+      catch (e) { P.toast("Could not copy — select the text below"); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { P.toast("Copied — paste it in WhatsApp"); }, fallback);
+    } else { fallback(); }
+  });
+  $("fbMail").addEventListener("click", function () {
+    window.location.href = "mailto:" + TO + "?subject=" + encodeURIComponent(SUBJECT) + "&body=" + encodeURIComponent(fbMessage());
+  });
+  $("fbClear").addEventListener("click", function () {
+    fb = { rating: 0, chips: [], name: "", good: "", bad: "", next: "" };
+    $("fbName").value = ""; $("fbGood").value = ""; $("fbBad").value = ""; $("fbNext").value = "";
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    fbPaint(); P.toast("Cleared");
+  });
+
+  /* ---------------- boot ---------------- */
+  P.setTheme(P.theme());
+  P.applyI18n();
+  fbLoad();
+  document.addEventListener("paisal:lang", function () { renderAll(); });
+  show((location.hash || "#home").replace("#", "").split("?")[0]);
+})();
+</script>
+</body>
+</html>
