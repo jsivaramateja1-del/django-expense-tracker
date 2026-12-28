@@ -31,8 +31,8 @@ def _client_ip(request):
     return request.META.get("REMOTE_ADDR", "unknown")
 
 
-def _too_many(window):
-    html = render_to_string("429.html", {"retry_after": window})
+def _too_many(window, request=None):
+    html = render_to_string("429.html", {"retry_after": window}, request=request)
     response = HttpResponse(html, status=429)
     response["Retry-After"] = str(window)
     return response
@@ -70,9 +70,9 @@ class RateLimitMiddleware:
             ip_key = "ratelimit:login:ip:%s" % ip
 
             if _count(user_key) >= LOGIN_USER_LIMIT[0]:
-                return _too_many(LOGIN_USER_LIMIT[1])
+                return _too_many(LOGIN_USER_LIMIT[1], request)
             if _count(ip_key) >= LOGIN_IP_LIMIT[0]:
-                return _too_many(LOGIN_IP_LIMIT[1])
+                return _too_many(LOGIN_IP_LIMIT[1], request)
 
             response = self.get_response(request)
             if response.status_code in (301, 302):
@@ -84,13 +84,13 @@ class RateLimitMiddleware:
 
         if path == SIGNUP_PATH:
             if _count("ratelimit:signup:ip:%s" % ip) >= SIGNUP_IP_LIMIT[0]:
-                return _too_many(SIGNUP_IP_LIMIT[1])
+                return _too_many(SIGNUP_IP_LIMIT[1], request)
             _hit("ratelimit:signup:ip:%s" % ip, SIGNUP_IP_LIMIT[1])
             return self.get_response(request)
 
         if path == PASSWORD_RESET_PATH:
             if _count("ratelimit:reset:ip:%s" % ip) >= PASSWORD_RESET_IP_LIMIT[0]:
-                return _too_many(PASSWORD_RESET_IP_LIMIT[1])
+                return _too_many(PASSWORD_RESET_IP_LIMIT[1], request)
             _hit("ratelimit:reset:ip:%s" % ip, PASSWORD_RESET_IP_LIMIT[1])
             return self.get_response(request)
 

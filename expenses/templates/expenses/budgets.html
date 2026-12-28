@@ -5,8 +5,8 @@
 <section class="sec wrap" style="padding-top:56px">
   <div class="sec-head">
     <h2 data-i18n="budgetTitle">Budget lekka</h2>
-    <span class="hint">{{ budgets|length }} budgets</span>
-    <a class="btn btn-ink" href="/expenses/budgets/add/">+ Add budget</a>
+    <span class="hint" data-i18n-plural="budgetsCount" data-n="{{ budgets|length }}">{{ budgets|length }} budget{{ budgets|length|pluralize }}</span>
+    <a class="btn btn-ink" href="/expenses/budgets/add/" data-i18n="addBudget">+ Add budget</a>
   </div>
 
   <div class="exp-list">
@@ -18,11 +18,11 @@
         <div class="exp-meta">{{ b.user }}</div>
       </div>
       <span class="exp-amt" style="color:var(--teal)">{{ b.limit }}</span>
-      <a class="btn" href="/expenses/budgets/{{ b.pk }}/edit/">Edit</a>
-      <a class="btn btn-danger" href="/expenses/budgets/{{ b.pk }}/delete/">Delete</a>
+      <a class="btn" href="/expenses/budgets/{{ b.pk }}/edit/" data-i18n="edit">Edit</a>
+      <a class="btn btn-danger" href="/expenses/budgets/{{ b.pk }}/delete/" data-i18n="delete">Delete</a>
     </div>
     {% empty %}
-    <div class="empty">No budgets yet — add one with “+ Add budget”.</div>
+    <div class="empty" data-i18n="budgetEmptyList">No budgets yet — add one with “+ Add budget”.</div>
     {% endfor %}
   </div>
 </section>

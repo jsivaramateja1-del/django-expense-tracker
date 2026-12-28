@@ -2,12 +2,13 @@
 {% block title %}429 — too many attempts — Paisal Eda?{% endblock %}
 {% block content %}
 
+<div id="memeBar" class="meme-bar" data-meme="tooMany" hidden></div>
 <section class="sec wrap" style="padding-top:56px">
   <div class="panel auth-card">
-    <h2>429 — too many attempts</h2>
-    <p>Konni nimisham aagandi, tarvata malli try cheyandi.</p>
-    <p class="mono" style="font-size:.78rem">Try again in about {{ retry_after }} seconds.</p>
-    <a class="btn btn-ink" href="/expenses/">Back to expenses</a>
+    <h2 data-i18n="err429Title">429 — too many attempts</h2>
+    <p data-i18n="err429Text">Wait a few minutes, then try again.</p>
+    <p class="mono" style="font-size:.78rem" data-i18n-tpl="err429Retry" data-n="{{ retry_after }}">Try again in about {{ retry_after }} seconds.</p>
+    <a class="btn btn-ink" href="/expenses/" data-i18n="backToExpenses">Back to expenses</a>
   </div>
 </section>
 

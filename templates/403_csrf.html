@@ -4,10 +4,10 @@
 
 <section class="sec wrap" style="padding-top:56px">
   <div class="panel auth-card">
-    <h2>403 — CSRF check failed</h2>
-    <p>Page refresh chesi malli try chey.</p>
+    <h2 data-i18n="err403Title">403 — CSRF check failed</h2>
+    <p data-i18n="err403Text">Refresh the page and try again.</p>
     {% if reason %}<p class="mono" style="font-size:.78rem">Reason: {{ reason }}</p>{% endif %}
-    <a class="btn btn-ink" href="/expenses/">Back to expenses</a>
+    <a class="btn btn-ink" href="/expenses/" data-i18n="backToExpenses">Back to expenses</a>
   </div>
 </section>
 

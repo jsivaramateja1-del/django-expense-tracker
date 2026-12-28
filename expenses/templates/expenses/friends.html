@@ -4,9 +4,9 @@
 
 <section class="sec wrap" style="padding-top:56px">
   <div class="sec-head">
-    <h2>Friends</h2>
-    <span class="hint">{{ count }} friends</span>
-    <a class="btn btn-ink" href="/expenses/friends/add/">+ Add friend</a>
+    <h2 data-i18n="friendsTitle">Friends</h2>
+    <span class="hint" data-i18n-plural="friendsCount" data-n="{{ count }}">{{ count }} friend{{ count|pluralize }}</span>
+    <a class="btn btn-ink" href="/expenses/friends/add/" data-i18n="addFriend">+ Add friend</a>
   </div>
 
   <div class="exp-list">
@@ -17,14 +17,14 @@
         <div class="exp-note">{{ f.name }}</div>
         <div class="exp-meta">
           {% if f.phone %}{{ f.phone }} · {% endif %}
-          {% if f.share_count %}{{ f.share_count }} share{{ f.share_count|pluralize }} · {{ f.share_total_str }}{% else %}no shares yet{% endif %}
+          {% if f.share_count %}<span data-i18n-plural="sharesCount" data-n="{{ f.share_count }}">{{ f.share_count }} share{{ f.share_count|pluralize }}</span> · {{ f.share_total_str }}{% else %}<span data-i18n="noSharesYet">no shares yet</span>{% endif %}
         </div>
       </div>
-      <a class="btn" href="/expenses/friends/{{ f.pk }}/edit/">Edit</a>
-      <a class="btn btn-danger" href="/expenses/friends/{{ f.pk }}/delete/">Delete</a>
+      <a class="btn" href="/expenses/friends/{{ f.pk }}/edit/" data-i18n="edit">Edit</a>
+      <a class="btn btn-danger" href="/expenses/friends/{{ f.pk }}/delete/" data-i18n="delete">Delete</a>
     </div>
     {% empty %}
-    <div class="empty">Inka friends ledu — add cheyyi, tarvata bill split cheyyochu</div>
+    <div class="empty" data-i18n="friendsEmpty">Inka friends ledu — add cheyyi, tarvata bill split cheyyochu</div>
     {% endfor %}
   </div>
 </section>

@@ -4,7 +4,7 @@
 
 <section class="sec wrap" style="padding-top:56px">
   <div class="sec-head">
-    <h2>Delete {{ income.source }} · {{ amount_str }}?</h2>
+    <h2 data-i18n-tpl="deleteIncomeTitle" data-name="{{ income.source }}" data-amt="{{ amount_str }}">Delete {{ income.source }} · {{ amount_str }}?</h2>
   </div>
 
   <div class="panel" style="max-width:560px">
@@ -17,12 +17,12 @@
       <span class="exp-amt" style="color:var(--teal)">{{ amount_str }}</span>
     </div>
 
-    <p style="margin-top:14px">This cannot be undone.</p>
+    <p style="margin-top:14px" data-i18n="cannotUndo">This cannot be undone.</p>
 
     <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       {% csrf_token %}
-      <button class="btn btn-danger" type="submit">Yes, delete</button>
-      <a class="btn" href="/expenses/income/{{ income.pk }}/">Cancel</a>
+      <button class="btn btn-danger" type="submit" data-i18n="yesDelete">Yes, delete</button>
+      <a class="btn" href="/expenses/income/{{ income.pk }}/" data-i18n="cancel">Cancel</a>
     </form>
   </div>
 </section>

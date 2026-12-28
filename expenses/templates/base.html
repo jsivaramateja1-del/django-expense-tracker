@@ -129,6 +129,24 @@ a{color:inherit;text-decoration:none;}
 .piggy[data-mood="worried"] .m-worried{display:block;}
 .piggy[data-mood="shocked"] .m-shocked{display:block;}
 
+/* ---------- filmy piggy: sunglasses, clapboard, dramatic zoom (< 1s) ---------- */
+.piggy .shades, .piggy .clap{display:none;}
+.piggy.zoom .shades{display:block;}
+.piggy.zoom .clap{display:block;}
+.piggy.zoom{animation:piggyZoom .7s cubic-bezier(.2,.9,.25,1.1) both;}
+@keyframes piggyZoom{
+  0%{transform:scale(1) rotate(0deg);}
+  30%{transform:scale(1.18) rotate(-4deg);}
+  60%{transform:scale(1.08) rotate(3deg);}
+  100%{transform:scale(1) rotate(0deg);}
+}
+.piggy{transform-origin:50% 60%;}
+.meme-bar{display:flex;align-items:center;gap:8px;margin:10px auto 0;max-width:1160px;
+  padding:8px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--lime);
+  color:#17170f;font-weight:800;font-size:.95rem;box-shadow:var(--shadow-sm);}
+.meme-bar::before{content:"🎬";font-size:1.05rem;}
+.meme-bar[hidden]{display:none;}
+
 /* ---------- stat tiles ---------- */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:34px;}
 .tile{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow);min-width:0;}
@@ -362,78 +380,13 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
 (function(){
   "use strict";
 
-  var TEXT = {
-    en: {
-      langBtn: "Tenglish",
-      navReport: "Report",
-      tIncome: "Income", tExpenses: "Expenses", tBalance: "Balance",
-      catSummary: "Category summary", totalWord: "Total", reportTitle: "Monthly report",
-      budgetAlerts: "Budget alerts", biggest: "Biggest expense", avgDaily: "Avg daily spend",
-      navExpenses: "Expenses", navIncome: "Income", addBtn: "Add expense", navAdd: "Add",
-      navHome: "Home", navMenu: "Menu", grpExpenses: "Expenses", grpMoney: "Money", grpAccount: "Account",
-      navAddExpense: "Add expense", navSplit: "Split a bill", navFriends: "Friends",
-      navAddIncome: "Add income", navBudgets: "Budgets", navAddBudget: "Add budget",
-      navExport: "Export CSV", navPassword: "Password", navTheme: "Theme",
-      navAdmin: "Admin", navLogout: "Logout", navLogin: "Login", navSignup: "Sign up",
-      heroTitle: 'Know where your <span class="hl">pocket money</span> goes.',
-      heroSub: "Log a chai, split a lunch, watch the month's budget — all in one tap.",
-      safeLbl: "Safe to spend today",
-      spentWord: "spent", budgetFoot: "of {amt} budget", noBudgetNote: "No budget yet — add one",
-      tinyMonth: "this month", tinyBudget: "{amt} budget", tinyLimit: "{amt} limit", topLeft: "{name} left", tinyStreak: "days in a row",
-      tSpent: "Spent", tLeft: "Left this month", tFood: "Food left", tStreak: "Logging streak",
-      streakVal: "{n} days",
-      leftNote: "{left} left this month ÷ {days} days",
-      overNote: "Over by {amt} this month",
-      whereTitle: "Where it went", pctMonth: "{p}% of the month",
-      recentTitle: "Recent expenses",
-      filterAll: "All", filterFood: "Food", filterTravel: "Travel", filterBills: "Bills", filterMonth: "This month",
-      empty: "No expenses yet. Add your first one!",
-      budgetTitle: "Budget health", overCat: "Over by {amt}",
-      detailDate: "Date", detailNote: "Note", back: "← Back",
-      incomeTitle: "My Income", incomeEmpty: "No income yet",
-      moods: {
-        happy: ["Plenty of money left", "Looking good this month", "Nice pace, keep it up"],
-        worried: ["Getting a bit tight", "Watch the small spends", "Halfway there, go easy"],
-        shocked: ["Money is running out!", "Almost at the limit", "Easy now, few days left"],
-        over: ["Budget is crossed", "Over budget this month", "Next month, fresh start"]
-      }
-    },
-    te: {
-      langBtn: "English",
-      navReport: "Report",
-      tIncome: "Income", tExpenses: "Expenses", tBalance: "Balance",
-      catSummary: "Category summary", totalWord: "Total", reportTitle: "Nela report",
-      budgetAlerts: "Budget alerts", biggest: "Biggest expense", avgDaily: "Avg daily spend",
-      navExpenses: "Karchulu", navIncome: "Income", addBtn: "Karchu raayi", navAdd: "Add",
-      navHome: "Home", navMenu: "Menu", grpExpenses: "Karchulu", grpMoney: "Paisal", grpAccount: "Account",
-      navAddExpense: "Karchu add", navSplit: "Bill split", navFriends: "Friends",
-      navAddIncome: "Income add", navBudgets: "Budgets", navAddBudget: "Budget add",
-      navExport: "CSV export", navPassword: "Password", navTheme: "Theme",
-      navAdmin: "Admin", navLogout: "Logout", navLogin: "Login", navSignup: "Sign up",
-      heroTitle: '<span class="hl">Em sangathi mama?</span>',
-      heroSub: "Nee paisal ekkadiki poyinayo chudu",
-      safeLbl: "Ivala karchu cheyyochu",
-      spentWord: "karchu ayyindi", budgetFoot: "{amt} budget lo", noBudgetNote: "Inka budget ledu — okati add cheyyi",
-      tinyMonth: "ee nela", tinyBudget: "{amt} budget", tinyLimit: "{amt} limit", topLeft: "{name} migilindi", tinyStreak: "roju rojuki",
-      tSpent: "Karchu", tLeft: "Nela lo migilindi", tFood: "Food migilindi", tStreak: "Streak",
-      streakVal: "Keka! {n} rojulu",
-      leftNote: "Ee nela inka {left} undi ÷ {days} rojulu",
-      overNote: "Budget daatindi — over by {amt}",
-      whereTitle: "Paisal ekkadiki poyayi?", pctMonth: "{p}% ee nela di",
-      recentTitle: "Recent karchulu",
-      filterAll: "All", filterFood: "Food", filterTravel: "Travel", filterBills: "Bills", filterMonth: "This month",
-      empty: "Inka em karchu kaale",
-      budgetTitle: "Budget lekka", overCat: "Budget daatindi — over by {amt}",
-      detailDate: "Date", detailNote: "Note", back: "← Back",
-      incomeTitle: "My Income", incomeEmpty: "Inka income levu",
-      moods: {
-        happy: ["Mastu paisal unnai", "Inka chala undi", "Super mama, continue chey"],
-        worried: ["Konchem choosko mama", "Jara pailam mama", "Chinna karchulu thakkuva chey"],
-        shocked: ["Paisal ayipothunnai!", "Inka konni rojulu pettuko", "Jara aapuko mama"],
-        over: ["Budget daatindi", "Ee nela budget daatindi", "Parvaledu, next month fresh start"]
-      }
-    }
-  };
+  var DATA = {text: {en: {}, te: {}}, memes: {}};
+  try {
+    var node = document.getElementById("i18n-data");
+    if (node) DATA = JSON.parse(node.textContent);
+  } catch(e){}
+  var TEXT = DATA.text || {en: {}, te: {}};
+  var MEMES = DATA.memes || {};
 
   var lang = "te";
   try { lang = localStorage.getItem("paisal-lang") || "te"; } catch(e){}
@@ -442,9 +395,16 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
   function t(key, vars){
     var pack = TEXT[lang] || TEXT.en;
     var s = (pack[key] !== undefined) ? pack[key] : (TEXT.en[key] !== undefined ? TEXT.en[key] : key);
+    if (s && typeof s === "object") {              /* plural: {one, other} */
+      var n = (vars && vars.n !== undefined) ? Number(vars.n) : 1;
+      s = (n === 1) ? s.one : s.other;
+    }
     if (vars) s = String(s).replace(/\{(\w+)\}/g, function(_, k){ return vars[k] !== undefined ? vars[k] : ""; });
     return s;
   }
+  function memesOn(){ try { return localStorage.getItem("paisal-memes") !== "0"; } catch(e){ return true; } }
+  window.PAISAL_T = function(key, vars){ return t(key, vars); };
+  function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
   function moodLines(mood){
     var pack = TEXT[lang] || TEXT.en;
     return (pack.moods && pack.moods[mood]) || TEXT.en.moods[mood];
@@ -479,6 +439,18 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
     });
     var st = document.querySelector("[data-streak]");
     if (st) st.textContent = t("streakVal", {n: st.getAttribute("data-streak")});
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-plural]"), function(el){
+      el.textContent = t(el.getAttribute("data-i18n-plural"), {n: el.getAttribute("data-n")});
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-tpl]"), function(el){
+      var v = {n: el.getAttribute("data-n"), amt: el.getAttribute("data-amt"), name: el.getAttribute("data-name"),
+               p: el.getAttribute("data-p"), t: el.getAttribute("data-t"),
+               shown: el.getAttribute("data-shown"), total: el.getAttribute("data-total")};
+      el.textContent = t(el.getAttribute("data-i18n-tpl"), v);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-aria]"), function(el){
+      el.setAttribute("aria-label", t(el.getAttribute("data-i18n-aria")));
+    });
     Array.prototype.forEach.call(document.querySelectorAll("[data-pct]"), function(el){
       el.textContent = t("pctMonth", {p: el.getAttribute("data-pct")});
     });
@@ -487,7 +459,7 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
       var kind = sn.getAttribute("data-kind");
       if (kind === "over") sn.textContent = t("overNote", {amt: sn.getAttribute("data-over-amt")});
       else if (kind === "none") sn.textContent = t("noBudgetNote");
-      else sn.textContent = t("leftNote", {left: sn.getAttribute("data-left"), days: sn.getAttribute("data-days")});
+      else sn.textContent = t("leftNote", {left: sn.getAttribute("data-left"), n: sn.getAttribute("data-days"), days: sn.getAttribute("data-days")});
     }
     Array.prototype.forEach.call(document.querySelectorAll("[data-budget-foot]"), function(el){
       el.textContent = t("budgetFoot", {amt: el.getAttribute("data-amt")});
@@ -506,8 +478,19 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
     });
     var lb = document.getElementById("langBtn");
     if (lb) lb.textContent = t("langBtn");
+    /* Django form errors -> Tenglish (the English meaning stays in the English pack) */
+    var errs = TEXT[lang] && TEXT[lang].formErrors;
+    if (errs) {
+      Array.prototype.forEach.call(document.querySelectorAll(".errorlist li, .errornote"), function(el){
+        var raw = (el.getAttribute("data-en") || el.textContent).trim();
+        if (el.getAttribute("data-en") === null) el.setAttribute("data-en", raw);
+        if (errs[raw]) el.textContent = errs[raw];
+        else if (el.getAttribute("data-en") && TEXT.en.formErrors[el.getAttribute("data-en")]) el.textContent = el.getAttribute("data-en");
+      });
+    }
     curMood = null; moodIdx = 0;
     renderBuddy();
+    showMeme();
   }
 
   var langBtn = document.getElementById("langBtn");
@@ -525,6 +508,25 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
       if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); nextBuddyLine(); }
     });
   }
+
+  /* ---------- meme reactions (Tenglish only, Memes switch in the menu) ---------- */
+  function showMeme(){
+    var bar = document.getElementById("memeBar");
+    if (!bar) return;
+    var moment = bar.getAttribute("data-meme");
+    if (!moment) return;
+    if (lang !== "te" || !memesOn()) { bar.hidden = true; bar.textContent = ""; return; }
+    var lines = (MEMES[moment] || []).slice(0, 4);
+    if (!lines.length) { bar.hidden = true; return; }
+    var line = pick(lines);
+    var streak = document.querySelector("[data-streak]");
+    if (streak) line = line.replace(/\{n\}/g, streak.getAttribute("data-streak"));
+    bar.textContent = line;
+    bar.hidden = false;
+    var piggy = document.getElementById("piggy");
+    if (piggy) { piggy.classList.remove("zoom"); void piggy.offsetWidth; piggy.classList.add("zoom"); }
+  }
+  document.addEventListener("paisal:memes", showMeme);
 
   applyLanguage();
 })();

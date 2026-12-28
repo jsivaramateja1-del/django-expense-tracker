@@ -4,13 +4,13 @@
 
 <section class="sec wrap" style="padding-top:56px">
   <div class="panel auth-card">
-    <h2>Sign up</h2>
+    <h2 data-i18n="signupTitle">Sign up</h2>
     <form method="post">
       {% csrf_token %}
       {{ form.as_p }}
-      <button class="btn btn-ink" type="submit">Create account</button>
+      <button class="btn btn-ink" type="submit" data-i18n="createAccount">Create account</button>
     </form>
-    <p style="margin-top:14px">Already have an account? <a href="{% url 'login' %}">Login</a></p>
+    <p style="margin-top:14px"><span data-i18n="alreadyHave">Already have an account?</span> <a href="{% url 'login' %}" data-i18n="loginLink">Login</a></p>
   </div>
 </section>
 

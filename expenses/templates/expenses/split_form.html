@@ -4,14 +4,14 @@
 
 <section class="sec wrap" style="padding-top:56px">
   <div class="sec-head">
-    <h2>{{ title }}</h2>
+    <h2 data-i18n="{{ title_key }}">{{ title }}</h2>
   </div>
 
   {% if not has_friends %}
   <div class="panel" style="max-width:560px;margin-bottom:16px">
-    <p style="margin:0">No friends yet — a bill needs at least one friend to split.</p>
-    <p style="margin:10px 0 0"><a class="btn btn-ink" href="/expenses/friends/add/">+ Add friend</a>
-       <a class="btn" href="/expenses/friends/">All friends</a></p>
+    <p style="margin:0" data-i18n="noFriendsSplit">No friends yet — a bill needs at least one friend to split.</p>
+    <p style="margin:10px 0 0"><a class="btn btn-ink" href="/expenses/friends/add/" data-i18n="addFriend">+ Add friend</a>
+       <a class="btn" href="/expenses/friends/" data-i18n="allFriends">All friends</a></p>
   </div>
   {% endif %}
 
@@ -19,8 +19,8 @@
     <form method="post">
       {% csrf_token %}
       {{ form.as_p }}
-      <button class="btn btn-ink" type="submit">Split the bill</button>
-      <a class="btn" href="/expenses/">Cancel</a>
+      <button class="btn btn-ink" type="submit" data-i18n="splitTheBill">Split the bill</button>
+      <a class="btn" href="/expenses/" data-i18n="cancel">Cancel</a>
     </form>
   </div>
 </section>

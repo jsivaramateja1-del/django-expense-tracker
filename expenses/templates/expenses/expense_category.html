@@ -4,8 +4,8 @@
 
 <section class="sec wrap" style="padding-top:56px">
   <div class="sec-head">
-    <h2>{{ name }} expenses</h2>
-    <span class="hint">{{ count }} entries · Total {{ total_str }}</span>
+    <h2 data-i18n-tpl="categoryEntries" data-name="{{ name }}">{{ name }} expenses</h2>
+    <span class="hint"><span data-i18n-plural="entriesCount" data-n="{{ count }}">{{ count }} entr{{ count|pluralize:"y,ies" }}</span> · <span data-i18n="totalWord">Total</span> {{ total_str }}</span>
   </div>
 
   <div class="exp-list">
@@ -20,7 +20,7 @@
       <a class="del" href="/expenses/{{ e.pk }}/" aria-label="View expense">→</a>
     </div>
     {% empty %}
-    <div class="empty">Inka {{ name }} karchulu levu</div>
+    <div class="empty">{{ name }} — <span data-i18n="noExpensesYet">No expenses yet</span></div>
     {% endfor %}
   </div>
 

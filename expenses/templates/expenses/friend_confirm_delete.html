@@ -4,7 +4,7 @@
 
 <section class="sec wrap" style="padding-top:56px">
   <div class="sec-head">
-    <h2>Delete {{ friend.name }}?</h2>
+    <h2 data-i18n-tpl="deleteFriendTitle" data-name="{{ friend.name }}">Delete {{ friend.name }}?</h2>
   </div>
 
   <div class="panel" style="max-width:560px">
@@ -12,14 +12,14 @@
       <span class="exp-emo" style="background:var(--sky)">👥</span>
       <div class="exp-main">
         <div class="exp-note">{{ friend.name }}</div>
-        <div class="exp-meta">{% if friend.phone %}{{ friend.phone }}{% else %}no phone{% endif %}</div>
+        <div class="exp-meta">{% if friend.phone %}{{ friend.phone }}{% else %}<span data-i18n="noPhone">no phone</span>{% endif %}</div>
       </div>
     </div>
 
     {% if share_count %}
     <div class="panel" style="margin-top:16px;border-color:var(--danger)">
-      <h3 style="margin:0 0 6px">⚠ This friend has {{ share_count }} share{{ share_count|pluralize }} ({{ share_total_str }})</h3>
-      <p style="margin:0 0 8px">Deleting removes those shares too. The expenses stay, but their split amounts go away.</p>
+      <h3 style="margin:0 0 6px" data-i18n-tpl="friendSharesWarn" data-n="{{ share_count }}" data-amt="{{ share_total_str }}">⚠ This friend has {{ share_count }} share{{ share_count|pluralize }} ({{ share_total_str }})</h3>
+      <p style="margin:0 0 8px" data-i18n="friendSharesNote">Deleting removes those shares too. The expenses stay, but their split amounts go away.</p>
       {% for s in shares %}
       <div class="t" style="display:flex;justify-content:space-between;gap:10px;padding:3px 0">
         <span>{{ s.category }} · {{ s.date|date:"j M Y" }} · #{{ s.expense_pk }}</span>
@@ -28,15 +28,15 @@
       {% endfor %}
     </div>
     {% else %}
-    <p style="margin-top:14px">This friend has no shares.</p>
+    <p style="margin-top:14px" data-i18n="friendNoShares">This friend has no shares.</p>
     {% endif %}
 
-    <p style="margin-top:14px">This cannot be undone.</p>
+    <p style="margin-top:14px" data-i18n="cannotUndo">This cannot be undone.</p>
 
     <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       {% csrf_token %}
-      <button class="btn btn-danger" type="submit">Yes, delete</button>
-      <a class="btn" href="/expenses/friends/">Cancel</a>
+      <button class="btn btn-danger" type="submit" data-i18n="yesDelete">Yes, delete</button>
+      <a class="btn" href="/expenses/friends/" data-i18n="cancel">Cancel</a>
     </form>
   </div>
 </section>

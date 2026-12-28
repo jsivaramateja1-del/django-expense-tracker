@@ -152,6 +152,7 @@ html[data-theme="dark"] .pe-pw > button:hover{background:rgba(238,243,225,.14);}
       <a class="pe-row{% if '/accounts/password' in p %} on{% endif %}" href="{% url 'password_change' %}" data-i18n="navPassword">Password</a>
       {% if show_lang %}
       <button type="button" class="pe-row" id="langBtn" aria-label="Change language">English</button>
+      <button type="button" class="pe-row" id="peMemesBtn" aria-label="Memes on or off" aria-pressed="true"><span id="peMemesLbl">Memes: on</span></button>
       {% endif %}
       {% if user.is_staff %}
       <a class="pe-row" href="{% url 'admin:index' %}" data-i18n="navAdmin">Admin</a>
@@ -176,6 +177,7 @@ html[data-theme="dark"] .pe-pw > button:hover{background:rgba(238,243,225,.14);}
 </nav>{% else %}<style>@media (max-width:820px){body{padding-bottom:0 !important;}}</style>{% endif %}
 {% endwith %}
 
+<script id="i18n-data" type="application/json">{{ i18n_json|safe }}</script>
 <script>
 /* shared theme toggle (same localStorage key as before) */
 (function(){
@@ -273,29 +275,42 @@ html[data-theme="dark"] .pe-pw > button:hover{background:rgba(238,243,225,.14);}
 <script>
 /* menu labels follow the saved language (Tenglish / English) on app, admin and API pages */
 (function(){
-  var NAV = {
-    te: {navHome: "Home", navExpenses: "Karchulu", navIncome: "Income", navReport: "Report", navAdd: "Add",
-         navMenu: "Menu", grpExpenses: "Karchulu", grpMoney: "Paisal", grpAccount: "Account",
-         navAddExpense: "Karchu add", navSplit: "Bill split", navFriends: "Friends",
-         navAddIncome: "Income add", navBudgets: "Budgets", navAddBudget: "Budget add",
-         navExport: "CSV export", navPassword: "Password", navTheme: "Theme",
-         navAdmin: "Admin", navLogout: "Logout", navLogin: "Login", navSignup: "Sign up",
-         addBtn: "Karchu raayi"},
-    en: {navHome: "Home", navExpenses: "Expenses", navIncome: "Income", navReport: "Report", navAdd: "Add",
-         navMenu: "Menu", grpExpenses: "Expenses", grpMoney: "Money", grpAccount: "Account",
-         navAddExpense: "Add expense", navSplit: "Split a bill", navFriends: "Friends",
-         navAddIncome: "Add income", navBudgets: "Budgets", navAddBudget: "Add budget",
-         navExport: "Export CSV", navPassword: "Password", navTheme: "Theme",
-         navAdmin: "Admin", navLogout: "Logout", navLogin: "Login", navSignup: "Sign up",
-         addBtn: "Add expense"}
-  };
+  var data = null;
+  var node = document.getElementById("i18n-data");
+  if (node) { try { data = JSON.parse(node.textContent); } catch(e){} }
+  var TEXT = (data && data.text) || null;
   var lang = "te";
   try { lang = localStorage.getItem("paisal-lang") || "te"; } catch(e){}
   if (lang !== "en" && lang !== "te") lang = "te";
-  var pack = NAV[lang] || NAV.te;
-  Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function(el){
-    var k = el.getAttribute("data-i18n");
-    if (pack[k]) el.textContent = pack[k];
-  });
+  if (TEXT) {
+    var pack = TEXT[lang] || TEXT.te;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function(el){
+      var k = el.getAttribute("data-i18n");
+      if (pack[k] !== undefined && typeof pack[k] === "string") el.textContent = pack[k];
+    });
+    var lbl = document.getElementById("peMemesLbl");
+    if (lbl) {
+      var on = true;
+      try { on = localStorage.getItem("paisal-memes") !== "0"; } catch(e){}
+      lbl.textContent = pack[on ? "memesOn" : "memesOff"];
+    }
+  }
+  /* Memes on/off switch (saved in localStorage, read by the page scripts) */
+  var mbtn = document.getElementById("peMemesBtn");
+  if (mbtn) {
+    function isOn(){ try { return localStorage.getItem("paisal-memes") !== "0"; } catch(e){ return true; } }
+    function paint(){
+      var lbl = document.getElementById("peMemesLbl");
+      var p = TEXT ? (TEXT[lang] || TEXT.te) : null;
+      if (lbl && p) lbl.textContent = p[isOn() ? "memesOn" : "memesOff"];
+      mbtn.setAttribute("aria-pressed", isOn() ? "true" : "false");
+    }
+    mbtn.addEventListener("click", function(){
+      try { localStorage.setItem("paisal-memes", isOn() ? "0" : "1"); } catch(e){}
+      paint();
+      document.dispatchEvent(new CustomEvent("paisal:memes"));
+    });
+    paint();
+  }
 })();
 </script>

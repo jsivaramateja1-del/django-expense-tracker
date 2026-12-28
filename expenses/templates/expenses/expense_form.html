@@ -4,7 +4,7 @@
 
 <section class="sec wrap" style="padding-top:56px">
   <div class="sec-head">
-    <h2>{{ title }}</h2>
+    <h2 data-i18n="{{ title_key }}">{{ title }}</h2>
     {% if expense %}<span class="hint">#{{ expense.pk }}</span>{% endif %}
   </div>
 
@@ -12,8 +12,8 @@
     <form method="post">
       {% csrf_token %}
       {{ form.as_p }}
-      <button class="btn btn-ink" type="submit">Save</button>
-      <a class="btn" href="/expenses/">Cancel</a>
+      <button class="btn btn-ink" type="submit" data-i18n="save">Save</button>
+      <a class="btn" href="/expenses/" data-i18n="cancel">Cancel</a>
     </form>
   </div>
 </section>

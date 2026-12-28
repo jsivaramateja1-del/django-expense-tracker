@@ -220,6 +220,27 @@ def user_totals(user):
     }
 
 
+def _home_meme(request, ctx, count):
+    """Which meme moment this page load is (the page script shows it in Tenglish only)."""
+    if request.GET.get("added"):
+        return "added"
+    if request.GET.get("restored"):
+        return "undo"
+    if count == 0:
+        return "empty"
+    if ctx.get("over"):
+        return "over"
+    if ctx.get("mood") in ("shocked", "worried"):
+        return "low"
+    if ctx.get("has_budget") and ctx.get("days_left", 99) <= 3:
+        return "monthEnd"
+    if (ctx.get("streak") or 0) >= 7:
+        return "streak"
+    if ctx.get("mood") == "happy":
+        return "fine"
+    return ""
+
+
 @login_required
 def expense_list(request):
     qs = with_my_share(
@@ -285,6 +306,7 @@ def expense_list(request):
                       else ("Ee nela inka %s undi ÷ %d rojulu" % (ctx["left_str"], ctx["days_left"]))),
         "buddy_line": "Mastu paisal unnai",
         "undo_toast": request.GET.get("undo") == "1" and "undo_expense" in request.session,
+        "meme": _home_meme(request, ctx, mine.count()),
     })
     return render(request, "expenses/expense_list.html", ctx)
 
@@ -295,6 +317,7 @@ def expense_detail(request, pk):
     shares = list(expense.share_set.select_related("friend").all())
     friends_total = sum((s.amount for s in shares), Decimal("0"))
     return render(request, "expenses/expense_detail.html", {
+        "meme": "split" if request.GET.get("split") else "",
         "expense": expense,
         "amount_str": inr(expense.amount),
         "my_share_str": inr(expense.amount - friends_total),
@@ -487,7 +510,7 @@ def expense_undo_delete(request):
             Share.objects.create(
                 expense=expense, friend_id=s["friend_id"], amount=Decimal(s["amount"])
             )
-    return redirect("/expenses/")
+    return redirect("/expenses/?restored=1")
 
 
 @login_required
@@ -534,10 +557,10 @@ def expense_create(request):
             expense.user = request.user
             expense.save()
             form.save_m2m()
-            return redirect("/expenses/")
+            return redirect("/expenses/?added=1")
     else:
         form = ExpenseForm()
-    return render(request, "expenses/expense_form.html", {"form": form, "title": "Add Expense"})
+    return render(request, "expenses/expense_form.html", {"form": form, "title": "Add expense", "title_key": "addExpenseTitle"})
 
 
 @login_required
@@ -552,7 +575,7 @@ def expense_edit(request, pk):
     else:
         form = ExpenseForm(instance=expense)
     return render(request, "expenses/expense_form.html", {
-        "form": form, "title": "Edit expense", "expense": expense,
+        "form": form, "title": "Edit expense", "title_key": "editExpenseTitle", "expense": expense,
     })
 
 
@@ -568,7 +591,7 @@ def income_create(request):
             return redirect("/expenses/income/")
     else:
         form = IncomeForm()
-    return render(request, "expenses/income_form.html", {"form": form, "title": "Add income"})
+    return render(request, "expenses/income_form.html", {"form": form, "title": "Add income", "title_key": "addIncomeTitle"})
 
 
 @login_required
@@ -582,7 +605,7 @@ def income_edit(request, pk):
     else:
         form = IncomeForm(instance=income)
     return render(request, "expenses/income_form.html", {
-        "form": form, "title": "Edit income", "income": income,
+        "form": form, "title": "Edit income", "title_key": "editIncomeTitle", "income": income,
     })
 
 
@@ -598,7 +621,7 @@ def budget_create(request):
             return redirect("/expenses/budgets/")
     else:
         form = BudgetForm(user=request.user)
-    return render(request, "expenses/budget_form.html", {"form": form, "title": "Add budget"})
+    return render(request, "expenses/budget_form.html", {"form": form, "title": "Add budget", "title_key": "addBudgetTitle"})
 
 
 @login_required
@@ -615,6 +638,7 @@ def budget_edit(request, pk):
     return render(request, "expenses/budget_form.html", {
         "form": form,
         "title": "Edit budget",
+        "title_key": "editBudgetTitle",
         "budget": budget,
     })
 
@@ -646,12 +670,13 @@ def split_bill(request):
                 request.user, data["amount"], data["category"], data["date"],
                 list(data["friends"]),
             )
-            return redirect(f"/expenses/{expense.pk}/")
+            return redirect(f"/expenses/{expense.pk}/?split=1")
     else:
         form = SplitBillForm(user=request.user)
     return render(request, "expenses/split_form.html", {
         "form": form,
         "title": "Split a bill",
+        "title_key": "splitTitle",
         "has_friends": Friend.objects.filter(user=request.user).exists(),
     })
 
@@ -684,7 +709,7 @@ def friend_create(request):
             return redirect("/expenses/friends/")
     else:
         form = FriendForm()
-    return render(request, "expenses/friend_form.html", {"form": form, "title": "Add friend"})
+    return render(request, "expenses/friend_form.html", {"form": form, "title": "Add friend", "title_key": "addFriendTitle"})
 
 
 @login_required
@@ -698,7 +723,7 @@ def friend_edit(request, pk):
     else:
         form = FriendForm(instance=friend)
     return render(request, "expenses/friend_form.html", {
-        "form": form, "title": "Edit friend", "friend": friend,
+        "form": form, "title": "Edit friend", "title_key": "editFriendTitle", "friend": friend,
     })
 
 

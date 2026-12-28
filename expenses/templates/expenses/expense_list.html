@@ -2,8 +2,9 @@
 {% block title %}Paisal Eda? — Karchulu{% endblock %}
 {% block content %}
 
+<div id="memeBar" class="meme-bar" data-meme="{{ meme }}" hidden></div>
 <div class="toasts" id="toasts">
-  {% if undo_toast %}<div class="toast show" id="undoToast">Deleted <button class="undo" type="button" data-undo-url="/expenses/undo-delete/">Undo</button></div>{% endif %}
+  {% if undo_toast %}<div class="toast show" id="undoToast"><span data-i18n="deleted">Deleted</span> <button class="undo" type="button" data-undo-url="/expenses/undo-delete/" data-i18n="undo">Undo</button></div>{% endif %}
 </div>
 
 <section class="hero">
@@ -48,6 +49,18 @@
             <circle cx="76" cy="51" r="5" fill="var(--solid)"/>
             <circle cx="90" cy="51" r="5" fill="var(--solid)"/>
             <ellipse cx="83" cy="70" rx="5" ry="6" fill="var(--solid)"/>
+          </g>
+          <!-- filmy bits: only shown during a meme moment -->
+          <g class="shades" aria-hidden="true">
+            <rect x="68" y="45" width="15" height="11" rx="3" fill="var(--solid)"/>
+            <rect x="85" y="45" width="15" height="11" rx="3" fill="var(--solid)"/>
+            <path d="M83 49 h2" stroke="var(--solid)" stroke-width="3"/>
+            <path d="M68 49 l-4 -2 M100 49 l4 -2" stroke="var(--solid)" stroke-width="2.5" stroke-linecap="round"/>
+          </g>
+          <g class="clap" aria-hidden="true">
+            <rect x="2" y="6" width="34" height="7" rx="2" fill="var(--solid)" transform="rotate(-12 2 6)"/>
+            <rect x="2" y="16" width="34" height="15" rx="2" fill="var(--card)" stroke="var(--solid)" stroke-width="2"/>
+            <path d="M9 16 l5 15 M19 16 l5 15 M29 16 l5 15" stroke="var(--solid)" stroke-width="2"/>
           </g>
         </svg>
       </div>
@@ -123,12 +136,12 @@
   <div class="panel">
     <h3><span data-i18n="catSummary">Category summary</span> · <span data-i18n="totalWord">Total</span>: {{ total_str }}</h3>
     <table class="cat-table">
-      <thead><tr><th>Category</th><th>Total</th><th>Count</th></tr></thead>
+      <thead><tr><th data-i18n="catColCategory">Category</th><th data-i18n="catColTotal">Total</th><th data-i18n="catColCount">Count</th></tr></thead>
       <tbody>
       {% for c in by_category %}
         <tr><td>{{ c.category }}</td><td>₹{{ c.total|floatformat:2 }}</td><td>{{ c.n }}</td></tr>
       {% empty %}
-        <tr><td colspan="3">No expenses yet</td></tr>
+        <tr><td colspan="3" data-i18n="noExpensesYet">No expenses yet</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -138,7 +151,7 @@
 <section class="sec wrap" id="expenses">
   <div class="sec-head">
     <h2 data-i18n="recentTitle">Recent karchulu</h2>
-    <span class="hint">{{ shown_count }} of {{ total_count }}</span>
+    <span class="hint" data-i18n-tpl="shownOf" data-shown="{{ shown_count }}" data-total="{{ total_count }}">{{ shown_count }} of {{ total_count }}</span>
   </div>
 
   <div class="filters">
@@ -147,7 +160,7 @@
     <a class="chip{% if category == 'Travel' %} on{% endif %}" href="/expenses/?category=Travel" data-i18n="filterTravel">Travel</a>
     <a class="chip{% if category == 'Bills' %} on{% endif %}" href="/expenses/?category=Bills" data-i18n="filterBills">Bills</a>
     <a class="chip{% if month_this %} on{% endif %}" href="/expenses/?month=this" data-i18n="filterMonth">This month</a>
-    <a class="chip" href="/expenses/split/">Split a bill</a>
+    <a class="chip" href="/expenses/split/" data-i18n="filterSplit">Split a bill</a>
   </div>
 
   <div class="exp-list">
@@ -156,13 +169,13 @@
       <span class="exp-emo" style="background:{{ e.bg }}">{{ e.icon }}</span>
       <div class="exp-main">
         <div class="exp-note">{{ e.note|default:"—" }}</div>
-        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }} · by {{ e.user }} {% for t in e.tags %}#{{ t }} {% endfor %}{% if e.is_split %} · split · my share {{ e.my_share }}{% endif %}</div>
+        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }} · <span data-i18n-tpl="byUser" data-name="{{ e.user }}">by {{ e.user }}</span> {% for t in e.tags %}#{{ t }} {% endfor %}{% if e.is_split %} · <span data-i18n-tpl="splitShareMeta" data-amt="{{ e.my_share }}">split · my share {{ e.my_share }}</span>{% endif %}</div>
 
       </div>
       <span class="exp-amt">{{ e.amount }}</span>
-      <a class="del" href="/expenses/{{ e.pk }}/" aria-label="View expense">→</a>
+      <a class="del" href="/expenses/{{ e.pk }}/" aria-label="View expense" data-i18n-aria="viewExpense">→</a>
       {% if perms.expenses.delete_expense %}
-      <button class="del" type="button" data-delete-url="/expenses/{{ e.pk }}/delete/" aria-label="Delete expense" title="Delete">🗑</button>
+      <button class="del" type="button" data-delete-url="/expenses/{{ e.pk }}/delete/" aria-label="Delete expense" title="Delete" data-i18n-aria="deleteExpense">🗑</button>
       {% endif %}
     </div>
     {% empty %}
@@ -173,11 +186,11 @@
   {% if page_obj.has_other_pages %}
   <nav class="pager" aria-label="Expense pages">
     {% if page_obj.has_previous %}
-      <a class="btn" href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">← Prev</a>
+      <a class="btn" href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"><span data-i18n="pagePrev">← Prev</span></a>
     {% endif %}
-    <span class="hint">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    <span class="hint" data-i18n-tpl="pageOf" data-p="{{ page_obj.number }}" data-t="{{ page_obj.paginator.num_pages }}">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
     {% if page_obj.has_next %}
-      <a class="btn" href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next →</a>
+      <a class="btn" href="?{% if page_query %}{{ page_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}"><span data-i18n="pageNext">Next →</span></a>
     {% endif %}
   </nav>
   {% endif %}
@@ -193,7 +206,7 @@
       {% if r.over %}<div class="over" data-over="{{ r.over_str }}">⚠ {{ r.over_str }}</div>{% endif %}
     </div>
     {% empty %}
-    <div class="empty">No budgets yet — <a href="/expenses/budgets/add/">add one</a></div>
+    <div class="empty"><span data-i18n="budgetsEmpty">No budgets yet — add one</span> <a href="/expenses/budgets/add/">+</a></div>
     {% endfor %}
   </div>
 </section>
@@ -215,11 +228,11 @@
     var toast = document.createElement("div");
     toast.className = "toast show";   // Bootstrap hides .toast without .show
     toast.id = "undoToast";
-    toast.appendChild(document.createTextNode("Deleted "));
+    var dtxt = document.createElement("span"); dtxt.setAttribute("data-i18n", "deleted"); dtxt.textContent = "Deleted"; toast.appendChild(dtxt); toast.appendChild(document.createTextNode(" "));
     var btn = document.createElement("button");
     btn.className = "undo";
     btn.type = "button";
-    btn.textContent = "Undo";
+    btn.setAttribute("data-i18n", "undo"); btn.textContent = "Undo";
     btn.setAttribute("data-undo-url", "/expenses/undo-delete/");
     toast.appendChild(btn);
     box.appendChild(toast);
@@ -236,7 +249,7 @@
   Array.prototype.forEach.call(document.querySelectorAll("[data-undo-url]"), wireUndo);
   Array.prototype.forEach.call(document.querySelectorAll("[data-delete-url]"), function(btn){
     btn.addEventListener("click", function(){
-      if (!confirm("Delete this expense?")) return;
+      if (!confirm(window.PAISAL_T ? window.PAISAL_T("deleteExpenseConfirm") : "Delete this expense?")) return;
       fetch(btn.getAttribute("data-delete-url"), {
         method: "POST",
         headers: {
@@ -249,7 +262,7 @@
           if (row) row.remove();
           undoToast();
         } else {
-          alert("Could not delete (" + res.status + ")");
+          alert(window.PAISAL_T ? window.PAISAL_T("couldNotDelete", {code: res.status}) : ("Could not delete (" + res.status + ")"));
         }
       });
     });

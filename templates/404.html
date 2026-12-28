@@ -2,11 +2,12 @@
 {% block title %}404 — page not found — Paisal Eda?{% endblock %}
 {% block content %}
 
+<div id="memeBar" class="meme-bar" data-meme="notFound" hidden></div>
 <section class="sec wrap" style="padding-top:56px">
   <div class="panel auth-card">
-    <h2>404 — page not found</h2>
-    <p>Ee page ledu. Link tappu undochu, leda page move ayindi.</p>
-    <a class="btn btn-ink" href="/expenses/">Back to expenses</a>
+    <h2 data-i18n="err404Title">404 — page not found</h2>
+    <p data-i18n="err404Text">This page does not exist. The link may be wrong, or the page moved.</p>
+    <a class="btn btn-ink" href="/expenses/" data-i18n="backToExpenses">Back to expenses</a>
   </div>
 </section>
 

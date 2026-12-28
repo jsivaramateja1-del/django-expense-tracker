@@ -6,7 +6,7 @@
   <div class="sec-head">
     <h2 data-i18n="incomeTitle">My Income</h2>
     <span class="hint">{{ month_label }}</span>
-    <a class="btn btn-ink" href="/expenses/income/add/">+ Add income</a>
+    <a class="btn btn-ink" href="/expenses/income/add/" data-i18n="addIncome">+ Add income</a>
   </div>
 
   <div class="exp-list">
@@ -15,10 +15,10 @@
       <span class="exp-emo" style="background:var(--lime)">💰</span>
       <div class="exp-main">
         <div class="exp-note">{{ i.source }}</div>
-        <div class="exp-meta">{{ i.date|date:"j M Y" }} · by {{ i.user }}</div>
+        <div class="exp-meta">{{ i.date|date:"j M Y" }} · <span data-i18n-tpl="byUser" data-name="{{ i.user }}">by {{ i.user }}</span></div>
       </div>
       <span class="exp-amt" style="color:var(--teal)">{{ i.amount_str }}</span>
-      <a class="del" href="/expenses/income/{{ i.pk }}/" aria-label="View income">→</a>
+      <a class="del" href="/expenses/income/{{ i.pk }}/" aria-label="View income" data-i18n-aria="viewIncome">→</a>
     </div>
     {% empty %}
     <div class="empty" data-i18n="incomeEmpty">Inka income levu</div>

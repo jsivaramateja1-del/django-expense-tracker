@@ -7,7 +7,7 @@
     <h2 data-i18n="reportTitle">Nela report</h2>
     <span class="hint">{{ month_label }}</span>
     {% if can_export %}
-      <a class="btn btn-ink" href="/expenses/report/export/">Export CSV</a>
+      <a class="btn btn-ink" href="/expenses/report/export/" data-i18n="exportCsv">Export CSV</a>
     {% endif %}
   </div>
 
@@ -31,12 +31,12 @@
   <div class="panel">
     <h3 data-i18n="catSummary">Category summary</h3>
     <table class="cat-table">
-      <thead><tr><th>Category</th><th>Total</th><th>Count</th></tr></thead>
+      <thead><tr><th data-i18n="catColCategory">Category</th><th data-i18n="catColTotal">Total</th><th data-i18n="catColCount">Count</th></tr></thead>
       <tbody>
       {% for c in by_category %}
         <tr><td>{{ c.category }}</td><td>₹{{ c.total|floatformat:2 }}</td><td>{{ c.n }}</td></tr>
       {% empty %}
-        <tr><td colspan="3">No expenses this month</td></tr>
+        <tr><td colspan="3" data-i18n="noExpensesThisMonth">No expenses this month</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -53,11 +53,11 @@
         <span class="mono" style="white-space:nowrap">{{ a.spent_str }} / {{ a.limit_str }} · {{ a.pct }}%</span>
       </div>
       <div class="track"><span class="fill" style="background:{{ a.color }};width:{{ a.pct_clamped }}%"></span></div>
-      {% if a.over %}<div class="over">🚨 Budget daatindi — {{ a.pct }}%</div>
-      {% elif a.warn %}<div class="over">⚠️ 80% daatindi — {{ a.pct }}%</div>{% endif %}
+      {% if a.over %}<div class="over" data-i18n-tpl="overPct" data-p="{{ a.pct }}">🚨 Over budget — {{ a.pct }}%</div>
+      {% elif a.warn %}<div class="over" data-i18n-tpl="warnPct" data-p="{{ a.pct }}">⚠️ Crossed 80% — {{ a.pct }}%</div>{% endif %}
     </div>
     {% empty %}
-    <div class="empty">No budgets yet — add one in admin.</div>
+    <div class="empty" data-i18n="reportBudgetsEmpty">No budgets yet — add one from Budgets</div>
     {% endfor %}
   </div>
 </section>
@@ -72,7 +72,7 @@
     </div>
     {% if salary_pct is not None %}
     <div class="brow">
-      <div class="t"><span>Salary lo {{ salary_pct }}% kharchu ayyindi</span><span class="mono">{{ expense_total_str }} / {{ salary_str }}</span></div>
+      <div class="t"><span data-i18n-tpl="salaryLine" data-p="{{ salary_pct }}">Salary lo {{ salary_pct }}% kharchu ayyindi</span><span class="mono">{{ expense_total_str }} / {{ salary_str }}</span></div>
     </div>
     {% endif %}
   </div>
