@@ -28,11 +28,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 #   DJANGO_HTTPS=1            site is served over HTTPS -> secure cookies, redirect, 1h HSTS
 # ---------------------------------------------------------------------------
 
+# True for `manage.py test` (a fresh clone has no env vars and no collectstatic yet)
+RUNNING_TESTS = len(sys.argv) > 1 and sys.argv[1] == "test"
+
 DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
-    if DEBUG:
+    if DEBUG or RUNNING_TESTS:
         SECRET_KEY = "django-insecure-dev-only-key-not-for-production"
     else:
         raise ImproperlyConfigured(
@@ -163,7 +166,7 @@ STORAGES = {
 
 # The manifest storage needs staticfiles/staticfiles.json (made by collectstatic).
 # A fresh clone has not run collectstatic yet, so the tests use the plain storage.
-if len(sys.argv) > 1 and sys.argv[1] == "test":
+if RUNNING_TESTS:
     STORAGES['staticfiles'] = {
         'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'
     }
