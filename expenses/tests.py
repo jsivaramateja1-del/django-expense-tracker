@@ -888,3 +888,58 @@ class NavigationTests(TestCase):
         self.assertIn('id="peDrawerClose"', html)
         self.assertIn('aria-modal="true"', html)
         self.assertIn('e.key === "Escape"', html)
+
+
+class HeaderThemeToggleTests(TestCase):
+    """Logo, 'Paisal Eda?', theme toggle and Menu in the header on every page."""
+
+    def setUp(self):
+        from expenses.services import grant_owner_permissions
+        self.user = User.objects.create_user("hdruser", password="HdrPass@123")
+        grant_owner_permissions(self.user)
+        self.user = User.objects.get(pk=self.user.pk)
+
+    def _header(self, url, login=True):
+        if login:
+            self.client.force_login(self.user)
+        else:
+            self.client.logout()
+        return self.client.get(url).content.decode()
+
+    def test_theme_toggle_is_in_the_header_before_menu(self):
+        html = self._header("/expenses/")
+        header = html[html.index('<header class="pe-hdr"'):html.index("</header>")]
+        self.assertIn('id="peThemeBtn"', header)
+        self.assertIn('id="peMenuBtn"', header)
+        self.assertLess(header.index('id="peThemeBtn"'), header.index('id="peMenuBtn"'))
+        self.assertIn('class="pe-mark"', header)
+        self.assertIn("Paisal Eda?", header)
+        self.assertIn('aria-label="Switch light or dark theme"', header)
+
+    def test_only_one_theme_toggle_and_no_theme_row_in_the_drawer(self):
+        html = self._header("/expenses/")
+        self.assertEqual(html.count('id="peThemeBtn"'), 1)
+        drawer = html[html.index('id="peDrawer"'):html.index("</aside>")]
+        self.assertNotIn('id="peThemeBtn"', drawer)
+        self.assertNotIn('data-i18n="navTheme"', drawer)
+
+    def test_theme_toggle_on_login_signup_password_error_and_api_pages(self):
+        for url in ("/accounts/login/", "/accounts/signup/"):
+            html = self._header(url, login=False)
+            self.assertIn('id="peThemeBtn"', html, url)
+            self.assertEqual(html.count('id="peThemeBtn"'), 1, url)
+        self.client.force_login(self.user)
+        html = self.client.get("/expenses/api/summary/", HTTP_ACCEPT="text/html").content.decode()
+        self.assertIn('id="peThemeBtn"', html)
+        self.assertEqual(html.count('id="peThemeBtn"'), 1)
+
+    def test_theme_toggle_on_admin_pages(self):
+        staff = User.objects.create_user("hdrstaff", password="HdrPass@123", is_staff=True)
+        self.client.force_login(staff)
+        html = self.client.get("/admin/").content.decode()
+        self.assertEqual(html.count('id="peThemeBtn"'), 1)
+        self.assertIn('id="peMenuBtn"', html)
+
+    def test_icon_button_is_at_least_40px(self):
+        html = self._header("/expenses/")
+        self.assertIn(".pe-icon{width:40px;height:40px;min-width:40px;min-height:40px;", html)

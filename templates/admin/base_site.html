@@ -198,6 +198,9 @@ html[data-theme="dark"] #nav-sidebar .module caption{background:#1a2018;}
 
 #content .actions{padding:12px 14px;}
 @media (max-width:900px){#content .actions{padding:12px 14px;}}
+/* the mobile bottom nav sits over the admin footer otherwise */
+@media (max-width:820px){body{padding-bottom:112px !important;}
+  body:not(.login) #content{padding-bottom:80px;}}
 
 /* --- admin dark: clearer input borders and field labels --- */
 html[data-theme="dark"] .form-row label,

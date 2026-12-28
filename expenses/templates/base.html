@@ -130,11 +130,11 @@ a{color:inherit;text-decoration:none;}
 
 /* ---------- stat tiles ---------- */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:34px;}
-.tile{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow);}
+.tile{background:var(--card);border:2px solid var(--ink);border-radius:18px;padding:16px 18px;box-shadow:var(--shadow);min-width:0;}
 .tile .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
 .tile .ic{width:36px;height:36px;border-radius:12px;border:2px solid var(--ink);color:var(--solid);display:grid;place-items:center;font-size:1rem;}
 .tile .lbl{font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
-.tile .val{font-family:var(--font-display);font-weight:800;font-size:1.55rem;letter-spacing:-.02em;}
+.tile .val{font-family:var(--font-display);font-weight:800;font-size:clamp(1.05rem,5vw,1.55rem);letter-spacing:-.02em;overflow-wrap:anywhere;}
 .tile .tiny{font-size:.76rem;color:var(--muted);font-weight:600;}
 
 /* ---------- section head ---------- */
