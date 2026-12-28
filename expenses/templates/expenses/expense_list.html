@@ -78,7 +78,7 @@
       </div>
     </div>
     <div class="track"><span class="fill" style="width: {{ month_pct }}%"></span></div>
-    <div class="foot"><span>{{ spent_str }} <span data-i18n="spentWord">karchu ayyindi</span></span><span data-i18n="budgetFoot">₹6,000 budget lo</span></div>
+    <div class="foot"><span>{{ spent_str }} <span data-i18n="spentWord">karchu ayyindi</span></span><span data-budget-foot data-amt="{{ budget_total_str }}">{{ budget_total_str }} budget lo</span></div>
   </aside>
 </section>
 
@@ -89,13 +89,13 @@
     <div class="val">{{ spent_str }}</div>
   </div>
   <div class="tile">
-    <div class="top"><span class="ic" style="background:var(--lime)">✓</span><span class="tiny" data-i18n="tinyBudget">₹6,000 budget</span></div>
+    <div class="top"><span class="ic" style="background:var(--lime)">✓</span><span class="tiny" data-budget-tiny data-amt="{{ budget_total_str }}">{{ budget_total_str }} budget</span></div>
     <div class="lbl" data-i18n="tLeft">Nela lo migilindi</div>
     <div class="val">{{ left_str }}</div>
   </div>
   <div class="tile">
-    <div class="top"><span class="ic" style="background:var(--amber)">🍔</span><span class="tiny" data-i18n="tinyFood">₹3,000 limit</span></div>
-    <div class="lbl" data-i18n="tFood">Food migilindi</div>
+    <div class="top"><span class="ic" style="background:{{ top_bg }}">{{ top_icon }}</span><span class="tiny" data-limit-tiny data-amt="{{ top_limit_str }}">{{ top_limit_str }} limit</span></div>
+    <div class="lbl" data-top-left data-name="{{ top_name }}">{{ top_name }} migilindi</div>
     <div class="val">{{ food_left_str }}</div>
   </div>
   <div class="tile">
@@ -138,6 +138,8 @@
       <div class="bar"><i style="background:{{ c.bg }};width:{{ c.pct }}%"></i></div>
       <div class="pct" data-pct="{{ c.pct }}">{{ c.pct }}% ee nela di</div>
     </div>
+    {% empty %}
+    <div class="empty">Ee nela inka em karchu ledu</div>
     {% endfor %}
   </div>
 </section>
@@ -215,6 +217,8 @@
       <div class="track"><span class="fill" style="background:{{ r.bg }};width:{{ r.pct }}%"></span></div>
       {% if r.over %}<div class="over" data-over="{{ r.over_str }}">⚠ {{ r.over_str }}</div>{% endif %}
     </div>
+    {% empty %}
+    <div class="empty">No budgets yet — <a href="/expenses/budgets/add/">add one</a></div>
     {% endfor %}
   </div>
 </section>

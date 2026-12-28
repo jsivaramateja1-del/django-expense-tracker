@@ -380,3 +380,75 @@ class StaticAssetTests(TestCase):
         from django.contrib.staticfiles import finders
         self.assertIsNotNone(finders.find("fonts/fonts.css"))
         self.assertIsNotNone(finders.find("vendor/bootstrap.min.css"))
+
+
+class BudgetDrivenHomeTests(TestCase):
+    """Home totals, mood, safe-to-spend and bars come from the user's Budget rows."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("budgetuser", password="BudPass@123")
+        self.client.force_login(self.user)
+        self.food, _ = Category.objects.get_or_create(
+            name="Food", defaults={"icon": "🍔", "color": "#ff6b4a"})
+        self.travel, _ = Category.objects.get_or_create(
+            name="Travel", defaults={"icon": "✈️", "color": "#7ec8ff"})
+
+    def _home(self):
+        return self.client.get("/expenses/").context
+
+    def test_no_budgets_is_handled(self):
+        Expense.objects.create(user=self.user, amount=100, category="Food", date=timezone.localdate())
+        ctx = self._home()
+        self.assertFalse(ctx["has_budget"])
+        self.assertEqual(ctx["safe_str"], "—")
+        self.assertEqual(ctx["left_str"], "—")
+        self.assertEqual(ctx["rows"], [])
+        self.assertEqual(ctx["month_pct"], 0)
+        self.assertEqual(ctx["note_kind"], "none")
+        # the "where it went" cards still show what was spent
+        self.assertEqual(ctx["cats"][0]["name"], "Food")
+        self.assertEqual(ctx["cats"][0]["amount"], "₹100.00")
+
+    def test_totals_use_the_users_budget_rows_not_the_old_constants(self):
+        Budget.objects.create(user=self.user, category=self.food, limit=Decimal("1000"))
+        Expense.objects.create(user=self.user, amount=250, category="Food", date=timezone.localdate())
+        ctx = self._home()
+        self.assertTrue(ctx["has_budget"])
+        self.assertEqual(ctx["budget_total_str"], "₹1,000.00")
+        self.assertEqual(ctx["left_str"], "₹750.00")
+        self.assertEqual(ctx["rows"][0]["limit_str"], "₹1,000.00")
+        self.assertEqual(ctx["rows"][0]["spent_str"], "₹250.00")
+        self.assertEqual(ctx["rows"][0]["pct"], 25)
+
+    def test_mood_follows_the_users_budget(self):
+        Budget.objects.create(user=self.user, category=self.food, limit=Decimal("1000"))
+        Expense.objects.create(user=self.user, amount=900, category="Food", date=timezone.localdate())
+        self.assertEqual(self._home()["mood"], "shocked")
+        Expense.objects.create(user=self.user, amount=200, category="Food", date=timezone.localdate())
+        self.assertEqual(self._home()["mood"], "over")
+
+    def test_custom_category_and_case_insensitive_matching(self):
+        custom, _ = Category.objects.get_or_create(
+            name="Chai & snacks", defaults={"icon": "☕", "color": "#ffb02e"})
+        Budget.objects.create(user=self.user, category=custom, limit=Decimal("200"))
+        Expense.objects.create(user=self.user, amount=50, category="chai & SNACKS",
+                               date=timezone.localdate())
+        ctx = self._home()
+        self.assertEqual(ctx["rows"][0]["name"], "Chai & snacks")
+        self.assertEqual(ctx["rows"][0]["spent_str"], "₹50.00")
+        self.assertEqual(ctx["rows"][0]["pct"], 25)
+        self.assertEqual(ctx["cats"][0]["icon"], "☕")
+
+    def test_home_and_report_agree(self):
+        Budget.objects.create(user=self.user, category=self.food, limit=Decimal("300"))
+        Budget.objects.create(user=self.user, category=self.travel, limit=Decimal("200"))
+        Expense.objects.create(user=self.user, amount=250, category="Food", date=timezone.localdate())
+        Expense.objects.create(user=self.user, amount=50, category="travel", date=timezone.localdate())
+        home = self._home()
+        rep = self.client.get("/expenses/report/").context
+        self.assertEqual(home["spent_str"], rep["expense_total_str"])
+        home_rows = [(r["name"], r["spent_str"], r["limit_str"], r["pct"]) for r in home["rows"]]
+        rep_rows = [(a["name"], a["spent_str"], a["limit_str"], a["pct_clamped"]) for a in rep["alerts"]]
+        self.assertEqual(home_rows, rep_rows)
+        self.assertEqual(rep_rows[0][3], 83)     # 250 / 300
+        self.assertEqual(rep_rows[1][3], 25)     # 50 / 200 (case-insensitive match)

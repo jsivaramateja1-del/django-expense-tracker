@@ -19,10 +19,10 @@ from .services import split_expense
 
 EXPENSES_PER_PAGE = 10
 
-MONTH_BUDGET = Decimal("6000")
-BUDGETS = {"Food": Decimal("3000"), "Travel": Decimal("500"), "Bills": Decimal("2500")}
 ICON = {"Food": "🍔", "Travel": "✈️", "Bills": "💡"}
 BG = {"Food": "var(--coral)", "Travel": "var(--sky)", "Bills": "var(--amber)"}
+DEFAULT_ICON = "💸"
+DEFAULT_BG = "var(--lime)"
 
 
 def _csv_safe(value):
@@ -66,23 +66,89 @@ def _streak(user):
     return n
 
 
+def _month_spend_by_category(month_qs):
+    """Spend per category this month, keyed by the lowercased name.
+
+    Category names are matched without regard to case ("food" and "Food" are one row).
+    """
+    out = {}
+    for row in month_qs.values("category").annotate(t=Sum("amount")):
+        name = (row["category"] or "").strip() or "Other"
+        entry = out.setdefault(name.lower(), {"name": name, "amount": Decimal("0")})
+        entry["amount"] += row["t"] or Decimal("0")
+    return out
+
+
+def _user_budgets(user):
+    """The logged-in user's budget rows on active categories."""
+    return list(
+        Budget.objects.filter(user=user, category__is_active=True).select_related("category")
+    )
+
+
+def _budget_bars(budgets, spend_by_amount):
+    """One bar per Budget row; the spent amount matches the category name ignoring case."""
+    bars = []
+    for b in budgets:
+        spent = spend_by_amount.get(b.category.name.strip().lower(), Decimal("0"))
+        pct = int(round(float(spent) / float(b.limit) * 100)) if b.limit else 0
+        bars.append({
+            "name": b.category.name,
+            "icon": b.category.icon,
+            "bg": b.category.color,
+            "spent": spent,
+            "limit": b.limit,
+            "spent_str": inr(spent),
+            "limit_str": inr(b.limit),
+            "pct": min(100, pct),
+            "pct_raw": pct,
+            "warn": 80 <= pct < 100,
+            "over": spent > b.limit,
+            "over_str": inr(spent - b.limit) if spent > b.limit else "",
+        })
+    return bars
+
+
+def _category_cards(spend_by, spent, budgets):
+    """'Where it went' cards from what was actually spent this month."""
+    meta = {b.category.name.strip().lower(): b.category for b in budgets}
+    cards = []
+    for key, entry in sorted(spend_by.items(), key=lambda kv: kv[1]["amount"], reverse=True):
+        cat = meta.get(key)
+        pct = int(round(float(entry["amount"]) / float(spent) * 100)) if spent else 0
+        cards.append({
+            "name": entry["name"],
+            "icon": cat.icon if cat else DEFAULT_ICON,
+            "bg": cat.color if cat else DEFAULT_BG,
+            "amount": inr(entry["amount"]),
+            "pct": pct,
+        })
+    return cards
+
+
 def _summary(user):
+    """Home page numbers, all driven by the user's own Budget rows."""
     today = timezone.localdate()
     month = Expense.objects.filter(user=user, date__year=today.year, date__month=today.month)
     spent = month.aggregate(t=Sum("amount"))["t"] or Decimal("0")
-    by = {c: Decimal("0") for c in BUDGETS}
-    for row in month.values("category").annotate(t=Sum("amount")):
-        if row["category"] in by:
-            by[row["category"]] = row["t"] or Decimal("0")
+    spend_by = _month_spend_by_category(month)
+    spend_amount = {k: v["amount"] for k, v in spend_by.items()}
+
+    budgets = _user_budgets(user)
+    total_budget = sum((b.limit for b in budgets), Decimal("0"))
+    has_budget = total_budget > 0
+    bars = _budget_bars(budgets, spend_amount)
 
     days_in_month = calendar.monthrange(today.year, today.month)[1]
     days_left = days_in_month - today.day + 1
-    left = max(MONTH_BUDGET - spent, Decimal("0"))
-    safe = left / days_left if days_left else left
-    pct_left = float((MONTH_BUDGET - spent) / MONTH_BUDGET * 100)
+    left = max(total_budget - spent, Decimal("0")) if has_budget else Decimal("0")
+    safe = (left / days_left) if (has_budget and days_left) else left
+    pct_left = float((total_budget - spent) / total_budget * 100) if has_budget else 0.0
 
-    over = spent > MONTH_BUDGET
-    if over:
+    over = has_budget and spent > total_budget
+    if not has_budget:
+        mood = "happy"
+    elif over:
         mood = "over"
     elif pct_left > 50:
         mood = "happy"
@@ -91,44 +157,47 @@ def _summary(user):
     else:
         mood = "shocked"
 
+    top = max(budgets, key=lambda b: b.limit) if budgets else None
+    if top is not None:
+        top_spent = spend_amount.get(top.category.name.strip().lower(), Decimal("0"))
+        top_ctx = {
+            "top_name": top.category.name,
+            "top_icon": top.category.icon,
+            "top_bg": top.category.color,
+            "top_left_str": inr(max(top.limit - top_spent, Decimal("0"))),
+            "top_limit_str": inr(top.limit),
+        }
+    else:
+        top_ctx = {
+            "top_name": "", "top_icon": DEFAULT_ICON, "top_bg": DEFAULT_BG,
+            "top_left_str": "—", "top_limit_str": "—",
+        }
+
     streak = _streak(user)
 
-    cats = []
-    rows = []
-    for c in BUDGETS:
-        pct = int(round(float(by[c]) / float(spent) * 100)) if spent else 0
-        cats.append({
-            "name": c, "icon": ICON[c], "bg": BG[c],
-            "amount": inr(by[c]), "pct": pct,
-        })
-        limit = BUDGETS[c]
-        is_over = by[c] > limit
-        rows.append({
-            "name": c, "icon": ICON[c], "bg": BG[c],
-            "spent_str": inr(by[c]), "limit_str": inr(limit),
-            "pct": min(100, int(float(by[c]) / float(limit) * 100)),
-            "over": is_over,
-            "over_str": inr(by[c] - limit) if is_over else "",
-        })
-
-    return {
+    ctx = {
         "today": today,
         "month_label": today.strftime("%B %Y"),
-        "spent": spent, "by": by,
+        "spent": spent,
         "spent_str": inr(spent),
-        "left_str": inr(left),
-        "safe_str": inr(safe, 0),
-        "food_left_str": inr(max(BUDGETS["Food"] - by["Food"], Decimal("0"))),
+        "has_budget": has_budget,
+        "budget_total_str": inr(total_budget) if has_budget else "—",
+        "left_str": inr(left) if has_budget else "—",
+        "safe_str": inr(safe, 0) if has_budget else "—",
         "days_left": days_left,
-        "month_pct": min(100, int(float(spent) / float(MONTH_BUDGET) * 100)),
+        "month_pct": (
+            min(100, int(round(float(spent) / float(total_budget) * 100))) if has_budget else 0
+        ),
         "mood": mood,
         "over": over,
-        "over_str": inr(spent - MONTH_BUDGET) if over else "",
+        "over_str": inr(spent - total_budget) if over else "",
         "streak": streak,
         "streak_line": "Keka! %d rojulu" % streak,
-        "cats": cats,
-        "rows": rows,
+        "cats": _category_cards(spend_by, spent, budgets),
+        "rows": bars,
     }
+    ctx.update(top_ctx)
+    return ctx
 
 
 def user_totals(user):
@@ -197,9 +266,10 @@ def expense_list(request):
         "total_count": mine.count(),
         "category": category or "",
         "month_this": request.GET.get("month") == "this",
-        "note_kind": "over" if ctx["over"] else "left",
-        "note": ("Budget daatindi — over by %s" % ctx["over_str"]) if ctx["over"]
-                else ("Ee nela inka %s undi ÷ %d rojulu" % (ctx["left_str"], ctx["days_left"])),
+        "note_kind": "none" if not ctx["has_budget"] else ("over" if ctx["over"] else "left"),
+        "note": ("Inka budget ledu — okati add cheyyi") if not ctx["has_budget"]
+                else (("Budget daatindi — over by %s" % ctx["over_str"]) if ctx["over"]
+                      else ("Ee nela inka %s undi ÷ %d rojulu" % (ctx["left_str"], ctx["days_left"]))),
         "buddy_line": "Mastu paisal unnai",
     })
     return render(request, "expenses/expense_list.html", ctx)
@@ -295,27 +365,24 @@ def report(request):
                    .annotate(total=Sum("amount"), n=Count("id"))
                    .order_by("-total"))
 
-    spent_by_category = {
-        row["category"]: row["t"] or Decimal("0")
-        for row in month_exp.values("category").annotate(t=Sum("amount"))
-    }
+    spend_by = _month_spend_by_category(month_exp)
+    spend_amount = {k: v["amount"] for k, v in spend_by.items()}
 
-    alerts = []
-    for b in (Budget.objects.filter(user=request.user).select_related("category")
-              .filter(category__is_active=True)):
-        spent = spent_by_category.get(b.category.name, Decimal("0"))
-        pct = int(round(float(spent) / float(b.limit) * 100)) if b.limit else 0
-        alerts.append({
-            "name": b.category.name,
-            "icon": b.category.icon,
-            "color": b.category.color,
-            "spent_str": inr(spent),
-            "limit_str": inr(b.limit),
-            "pct": pct,
-            "pct_clamped": min(100, pct),
-            "warn": pct >= 80 and pct < 100,
-            "over": pct >= 100,
-        })
+    # the same rows the home page shows, so the two pages always agree
+    alerts = [
+        {
+            "name": r["name"],
+            "icon": r["icon"],
+            "color": r["bg"],
+            "spent_str": r["spent_str"],
+            "limit_str": r["limit_str"],
+            "pct": r["pct_raw"],
+            "pct_clamped": r["pct"],
+            "warn": r["warn"],
+            "over": r["over"],
+        }
+        for r in _budget_bars(_user_budgets(request.user), spend_amount)
+    ]
 
     biggest = month_exp.aggregate(m=Max("amount"))["m"] or Decimal("0")
     days_passed = today.day

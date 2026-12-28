@@ -372,8 +372,8 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
       heroTitle: 'Know where your <span class="hl">pocket money</span> goes.',
       heroSub: "Log a chai, split a lunch, watch the month's budget — all in one tap.",
       safeLbl: "Safe to spend today",
-      spentWord: "spent", budgetFoot: "of ₹6,000 budget",
-      tinyMonth: "this month", tinyBudget: "₹6,000 budget", tinyFood: "₹3,000 limit", tinyStreak: "days in a row",
+      spentWord: "spent", budgetFoot: "of {amt} budget", noBudgetNote: "No budget yet — add one",
+      tinyMonth: "this month", tinyBudget: "{amt} budget", tinyLimit: "{amt} limit", topLeft: "{name} left", tinyStreak: "days in a row",
       tSpent: "Spent", tLeft: "Left this month", tFood: "Food left", tStreak: "Logging streak",
       streakVal: "{n} days",
       leftNote: "{left} left this month ÷ {days} days",
@@ -402,8 +402,8 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
       heroTitle: '<span class="hl">Em sangathi mama?</span>',
       heroSub: "Nee paisal ekkadiki poyinayo chudu",
       safeLbl: "Ivala karchu cheyyochu",
-      spentWord: "karchu ayyindi", budgetFoot: "₹6,000 budget lo",
-      tinyMonth: "ee nela", tinyBudget: "₹6,000 budget", tinyFood: "₹3,000 limit", tinyStreak: "roju rojuki",
+      spentWord: "karchu ayyindi", budgetFoot: "{amt} budget lo", noBudgetNote: "Inka budget ledu — okati add cheyyi",
+      tinyMonth: "ee nela", tinyBudget: "{amt} budget", tinyLimit: "{amt} limit", topLeft: "{name} migilindi", tinyStreak: "roju rojuki",
       tSpent: "Karchu", tLeft: "Nela lo migilindi", tFood: "Food migilindi", tStreak: "Streak",
       streakVal: "Keka! {n} rojulu",
       leftNote: "Ee nela inka {left} undi ÷ {days} rojulu",
@@ -473,9 +473,23 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
     });
     var sn = document.getElementById("safeNote");
     if (sn) {
-      if (sn.getAttribute("data-kind") === "over") sn.textContent = t("overNote", {amt: sn.getAttribute("data-over-amt")});
+      var kind = sn.getAttribute("data-kind");
+      if (kind === "over") sn.textContent = t("overNote", {amt: sn.getAttribute("data-over-amt")});
+      else if (kind === "none") sn.textContent = t("noBudgetNote");
       else sn.textContent = t("leftNote", {left: sn.getAttribute("data-left"), days: sn.getAttribute("data-days")});
     }
+    Array.prototype.forEach.call(document.querySelectorAll("[data-budget-foot]"), function(el){
+      el.textContent = t("budgetFoot", {amt: el.getAttribute("data-amt")});
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-budget-tiny]"), function(el){
+      el.textContent = t("tinyBudget", {amt: el.getAttribute("data-amt")});
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-limit-tiny]"), function(el){
+      el.textContent = t("tinyLimit", {amt: el.getAttribute("data-amt")});
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-top-left]"), function(el){
+      el.textContent = t("topLeft", {name: el.getAttribute("data-name")});
+    });
     Array.prototype.forEach.call(document.querySelectorAll("[data-over]"), function(el){
       el.textContent = "⚠ " + t("overCat", {amt: el.getAttribute("data-over")});
     });
