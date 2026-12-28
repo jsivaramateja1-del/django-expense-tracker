@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}403 — CSRF check failed — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="panel auth-card">
+    <h2>403 — CSRF check failed</h2>
+    <p>Page refresh chesi malli try chey.</p>
+    {% if reason %}<p class="mono" style="font-size:.78rem">Reason: {{ reason }}</p>{% endif %}
+    <a class="btn btn-ink" href="/expenses/">Back to expenses</a>
+  </div>
+</section>
+
+{% endblock %}

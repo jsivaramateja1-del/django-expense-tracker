@@ -1,5 +1,34 @@
 {% extends "base.html" %}
-{% block title %}Paisal Eda? — Karchulu{% endblock %}
+{% block title %}Paisal Eda? — Karchulu
+<script>
+/* Day 18 Level 3 — delete with fetch(), no page reload, CSRF token in the header */
+(function(){
+  function getCookie(name){
+    var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-delete-url]"), function(btn){
+    btn.addEventListener("click", function(){
+      if (!confirm("Delete this expense?")) return;
+      fetch(btn.getAttribute("data-delete-url"), {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": getCookie("csrftoken"),
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      }).then(function(res){
+        if (res.ok) {
+          var row = btn.closest(".exp-item");
+          if (row) row.remove();
+        } else {
+          alert("Could not delete (" + res.status + ")");
+        }
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}
 {% block content %}
 
 <section class="hero">
@@ -154,6 +183,9 @@
       </div>
       <span class="exp-amt">{{ e.amount }}</span>
       <a class="del" href="/expenses/{{ e.pk }}/" aria-label="View expense">→</a>
+      {% if perms.expenses.delete_expense %}
+      <button class="del" type="button" data-delete-url="/expenses/{{ e.pk }}/delete/" aria-label="Delete expense" title="Delete">🗑</button>
+      {% endif %}
     </div>
     {% empty %}
     <div class="empty" data-i18n="empty">Inka em karchu kaale</div>
