@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from .forms import BudgetForm, ExpenseForm, IncomeForm, SplitBillForm
 from .models import Budget, Expense, Income
-from .services import split_expense
+from .services import split_expense, with_my_share
 
 EXPENSES_PER_PAGE = 10
 
@@ -23,6 +23,11 @@ ICON = {"Food": "🍔", "Travel": "✈️", "Bills": "💡"}
 BG = {"Food": "var(--coral)", "Travel": "var(--sky)", "Bills": "var(--amber)"}
 DEFAULT_ICON = "💸"
 DEFAULT_BG = "var(--lime)"
+
+
+def _money(value):
+    """Round a computed Decimal to paise (the my_share annotation can carry float noise)."""
+    return Decimal(str(value if value is not None else 0)).quantize(Decimal("0.01"))
 
 
 def _csv_safe(value):
@@ -72,7 +77,7 @@ def _month_spend_by_category(month_qs):
     Category names are matched without regard to case ("food" and "Food" are one row).
     """
     out = {}
-    for row in month_qs.values("category").annotate(t=Sum("amount")):
+    for row in month_qs.values("category").annotate(t=Sum("my_share")):
         name = (row["category"] or "").strip() or "Other"
         entry = out.setdefault(name.lower(), {"name": name, "amount": Decimal("0")})
         entry["amount"] += row["t"] or Decimal("0")
@@ -129,8 +134,10 @@ def _category_cards(spend_by, spent, budgets):
 def _summary(user):
     """Home page numbers, all driven by the user's own Budget rows."""
     today = timezone.localdate()
-    month = Expense.objects.filter(user=user, date__year=today.year, date__month=today.month)
-    spent = month.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    month = with_my_share(
+        Expense.objects.filter(user=user, date__year=today.year, date__month=today.month)
+    )
+    spent = month.aggregate(t=Sum("my_share"))["t"] or Decimal("0")
     spend_by = _month_spend_by_category(month)
     spend_amount = {k: v["amount"] for k, v in spend_by.items()}
 
@@ -202,7 +209,9 @@ def _summary(user):
 
 def user_totals(user):
     """Total income, total expense and balance for one user (reused by the list page and the API)."""
-    expense_total = Expense.objects.filter(user=user).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    expense_total = _money(with_my_share(Expense.objects.filter(user=user)).aggregate(
+        t=Sum("my_share")
+    )["t"])
     income_total = Income.objects.filter(user=user).aggregate(t=Sum("amount"))["t"] or Decimal("0")
     return {
         "total_income": income_total,
@@ -213,8 +222,10 @@ def user_totals(user):
 
 @login_required
 def expense_list(request):
-    qs = (Expense.objects.filter(user=request.user)
-          .select_related("user").prefetch_related("tags").order_by("-date"))
+    qs = with_my_share(
+        Expense.objects.filter(user=request.user)
+        .select_related("user").prefetch_related("tags").order_by("-date")
+    )
     category = request.GET.get("category")
     if category:
         qs = qs.filter(category__iexact=category)
@@ -230,6 +241,8 @@ def expense_list(request):
             "note": e.note,
             "date": e.date,
             "amount": inr(e.amount),
+            "my_share": inr(e.my_share),
+            "is_split": e.friends_total > 0,
             "icon": ICON.get(e.category, "💸"),
             "bg": BG.get(e.category, "var(--lime)"),
             "user": e.user.username,
@@ -247,8 +260,8 @@ def expense_list(request):
     expense_total = totals["total_expense"]
     income_total = totals["total_income"]
     balance = totals["balance"]
-    by_category = (mine.values("category")
-                   .annotate(total=Sum("amount"), n=Count("id"))
+    by_category = (with_my_share(mine).values("category")
+                   .annotate(total=Sum("my_share"), n=Count("id"))
                    .order_by("-total"))
 
     ctx = _summary(request.user)
@@ -278,9 +291,15 @@ def expense_list(request):
 @login_required
 def expense_detail(request, pk):
     expense = get_object_or_404(Expense, pk=pk, user=request.user)
+    shares = list(expense.share_set.select_related("friend").all())
+    friends_total = sum((s.amount for s in shares), Decimal("0"))
     return render(request, "expenses/expense_detail.html", {
         "expense": expense,
         "amount_str": inr(expense.amount),
+        "my_share_str": inr(expense.amount - friends_total),
+        "friends_total_str": inr(friends_total),
+        "shares": [{"name": s.friend.name, "amount_str": inr(s.amount)} for s in shares],
+        "is_split": bool(shares),
         "icon": ICON.get(expense.category, "💸"),
         "bg": BG.get(expense.category, "var(--lime)"),
     })
@@ -289,8 +308,9 @@ def expense_detail(request, pk):
 @login_required
 def expense_category(request, name):
     """All of this user's expenses in one category, with the total."""
-    qs = (Expense.objects.filter(user=request.user, category__iexact=name)
-          .order_by("-date"))
+    qs = with_my_share(
+        Expense.objects.filter(user=request.user, category__iexact=name).order_by("-date")
+    )
     expenses = []
     for e in qs:
         expenses.append({
@@ -299,10 +319,12 @@ def expense_category(request, name):
             "note": e.note,
             "date": e.date,
             "amount": inr(e.amount),
+            "my_share": inr(e.my_share),
+            "is_split": e.friends_total > 0,
             "icon": ICON.get(e.category, "💸"),
             "bg": BG.get(e.category, "var(--lime)"),
         })
-    total = qs.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    total = qs.aggregate(t=Sum("my_share"))["t"] or Decimal("0")
     return render(request, "expenses/expense_category.html", {
         "name": name,
         "expenses": expenses,
@@ -352,17 +374,19 @@ def budgets(request):
 @login_required
 def report(request):
     today = timezone.localdate()
-    month_exp = Expense.objects.filter(user=request.user,
-                                       date__year=today.year, date__month=today.month)
+    month_exp = with_my_share(
+        Expense.objects.filter(user=request.user,
+                               date__year=today.year, date__month=today.month)
+    )
     month_inc = Income.objects.filter(user=request.user,
                                       date__year=today.year, date__month=today.month)
 
     income_total = month_inc.aggregate(t=Sum("amount"))["t"] or Decimal("0")
-    expense_total = month_exp.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    expense_total = month_exp.aggregate(t=Sum("my_share"))["t"] or Decimal("0")
     balance = income_total - expense_total
 
     by_category = (month_exp.values("category")
-                   .annotate(total=Sum("amount"), n=Count("id"))
+                   .annotate(total=Sum("my_share"), n=Count("id"))
                    .order_by("-total"))
 
     spend_by = _month_spend_by_category(month_exp)
@@ -384,7 +408,7 @@ def report(request):
         for r in _budget_bars(_user_budgets(request.user), spend_amount)
     ]
 
-    biggest = month_exp.aggregate(m=Max("amount"))["m"] or Decimal("0")
+    biggest = month_exp.aggregate(m=Max("my_share"))["m"] or Decimal("0")
     days_passed = today.day
     avg_daily = (expense_total / days_passed) if days_passed else Decimal("0")
 
@@ -445,15 +469,18 @@ def income_delete(request, pk):
 def report_export(request):
     """Day 17 Level 3 — CSV export, only for users with can_export_report."""
     today = timezone.localdate()
-    qs = (Expense.objects.filter(user=request.user,
-                                 date__year=today.year, date__month=today.month)
-          .order_by("date"))
+    qs = with_my_share(
+        Expense.objects.filter(user=request.user,
+                               date__year=today.year, date__month=today.month)
+        .order_by("date")
+    )
     response = HttpResponse(content_type="text/csv")
     response["Content-Disposition"] = 'attachment; filename="report.csv"'
     writer = csv.writer(response)
-    writer.writerow(["date", "category", "note", "amount"])
+    writer.writerow(["date", "category", "note", "amount", "bill_total", "friends_share"])
     for e in qs:
-        writer.writerow([e.date, _csv_safe(e.category), _csv_safe(e.note), e.amount])
+        writer.writerow([e.date, _csv_safe(e.category), _csv_safe(e.note), _money(e.my_share),
+                         e.amount, _money(e.friends_total)])
     return response
 
 
@@ -563,16 +590,16 @@ def api_hello(request):
 @permission_classes([IsAuthenticated])
 def api_summary(request):
     """Summary of your expenses, income and balance."""
-    qs = Expense.objects.filter(user=request.user)
-    data = qs.aggregate(total=Sum("amount"), count=Count("id"))
+    qs = with_my_share(Expense.objects.filter(user=request.user))
+    data = qs.aggregate(total=Sum("my_share"), count=Count("id"))
     totals = user_totals(request.user)
     return Response({
         "user": request.user.username,
-        "total": data["total"] or 0,
+        "total": _money(data["total"]),
         "count": data["count"],
-        "total_income": totals["total_income"],
-        "total_expense": totals["total_expense"],
-        "balance": totals["balance"],
+        "total_income": _money(totals["total_income"]),
+        "total_expense": _money(totals["total_expense"]),
+        "balance": _money(totals["balance"]),
     })
 
 
@@ -594,18 +621,23 @@ def api_report(request):
     else:
         year, mon = today.year, today.month
 
-    exp = Expense.objects.filter(user=request.user, date__year=year, date__month=mon)
+    exp = with_my_share(
+        Expense.objects.filter(user=request.user, date__year=year, date__month=mon)
+    )
     inc = Income.objects.filter(user=request.user, date__year=year, date__month=mon)
     income_total = inc.aggregate(t=Sum("amount"))["t"] or Decimal("0")
-    expense_total = exp.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    expense_total = exp.aggregate(t=Sum("my_share"))["t"] or Decimal("0")
     by_category = list(
-        exp.values("category").annotate(total=Sum("amount"), n=Count("id")).order_by("-total")
+        exp.values("category").annotate(total=Sum("my_share"), n=Count("id")).order_by("-total")
     )
     return Response({
         "month": "%04d-%02d" % (year, mon),
-        "total_income": income_total,
-        "total_expense": expense_total,
-        "balance": income_total - expense_total,
-        "by_category": by_category,
+        "total_income": _money(income_total),
+        "total_expense": _money(expense_total),
+        "balance": _money(income_total - expense_total),
+        "by_category": [
+            {"category": r["category"], "total": _money(r["total"]), "n": r["n"]}
+            for r in by_category
+        ],
     })
 

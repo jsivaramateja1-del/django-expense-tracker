@@ -511,3 +511,67 @@ class BudgetDrivenHomeTests(TestCase):
         self.assertEqual(home_rows, rep_rows)
         self.assertEqual(rep_rows[0][3], 83)     # 250 / 300
         self.assertEqual(rep_rows[1][3], 25)     # 50 / 200 (case-insensitive match)
+
+
+class SplitShareTests(TestCase):
+    """A split bill counts only my share as my spending; the bill and shares stay visible."""
+
+    def setUp(self):
+        from django.contrib.auth.models import Permission
+        self.user = User.objects.create_user("splituser", password="SplitPass@123")
+        self.f1 = Friend.objects.create(user=self.user, name="Ravi")
+        self.f2 = Friend.objects.create(user=self.user, name="Sita")
+        self.client.force_login(self.user)
+        self.expense, self.shares = split_expense(
+            self.user, Decimal("100"), "Food", timezone.localdate(), [self.f1, self.f2])
+
+    def test_my_share_is_the_rest_of_the_bill(self):
+        self.assertEqual(self.expense.amount, Decimal("100.00"))
+        self.assertEqual(sum(s.amount for s in self.shares), Decimal("66.67"))
+        row = Expense.objects.get(pk=self.expense.pk)
+        from expenses.services import with_my_share
+        row = with_my_share(Expense.objects.filter(pk=self.expense.pk)).get()
+        self.assertEqual(row.friends_total, Decimal("66.67"))
+        self.assertEqual(row.my_share, Decimal("33.33"))
+
+    def test_home_totals_count_only_my_share(self):
+        ctx = self.client.get("/expenses/").context
+        self.assertEqual(ctx["spent_str"], "₹33.33")
+
+    def test_report_and_api_count_only_my_share(self):
+        self.assertEqual(self.client.get("/expenses/report/").context["expense_total_str"], "₹33.33")
+        api = self.client.get("/expenses/api/summary/").json()
+        self.assertEqual(Decimal(str(api["total_expense"])), Decimal("33.33"))
+        self.assertEqual(api["count"], 1)
+
+    def test_category_page_counts_only_my_share(self):
+        response = self.client.get("/expenses/category/Food/")
+        self.assertEqual(response.context["total_str"], "₹33.33")
+
+    def test_non_split_expense_counts_in_full(self):
+        Expense.objects.create(user=self.user, amount=Decimal("20"), category="Travel",
+                               date=timezone.localdate())
+        self.assertEqual(self.client.get("/expenses/").context["spent_str"], "₹53.33")
+
+    def test_detail_shows_bill_my_share_and_friends(self):
+        html = self.client.get("/expenses/%d/" % self.expense.pk).content.decode()
+        self.assertIn("₹100.00", html)       # full bill
+        self.assertIn("₹33.33", html)        # my share
+        self.assertIn("Ravi", html)
+        self.assertIn("Sita", html)
+        self.assertIn("₹33.34", html)        # the second friend's share
+
+    def test_list_row_marks_a_split_expense(self):
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn("my share ₹33.33", html)
+
+    def test_export_has_my_share_and_the_bill(self):
+        from django.contrib.auth.models import Permission
+        self.user.user_permissions.add(Permission.objects.get(codename="can_export_report"))
+        user = User.objects.get(pk=self.user.pk)
+        self.client.force_login(user)
+        response = self.client.get("/expenses/report/export/")
+        body = b"".join(response.streaming_content) if response.streaming else response.content
+        lines = body.decode().splitlines()
+        self.assertEqual(lines[0], "date,category,note,amount,bill_total,friends_share")
+        self.assertIn("33.33,100.00,66.67", lines[1])

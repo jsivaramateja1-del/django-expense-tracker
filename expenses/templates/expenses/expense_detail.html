@@ -23,6 +23,22 @@
       <div class="t"><span data-i18n="detailNote">Note</span><span>{{ expense.note|default:"—" }}</span></div>
     </div>
 
+    {% if is_split %}
+    <div class="panel" style="margin-top:16px;box-shadow:none">
+      <h3 style="margin:0 0 8px">Split bill</h3>
+      <div class="brow">
+        <div class="t"><span>Full bill</span><span class="mono">{{ amount_str }}</span></div>
+        <div class="t"><span><b>My share</b></span><span class="mono"><b>{{ my_share_str }}</b></span></div>
+        <div class="t"><span>Friends' shares</span><span class="mono">{{ friends_total_str }}</span></div>
+      </div>
+      {% for s in shares %}
+      <div class="t" style="display:flex;justify-content:space-between;gap:10px;padding:4px 0">
+        <span>👥 {{ s.name }}</span><span class="mono">{{ s.amount_str }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <a class="btn" href="/expenses/" data-i18n="back">← Back</a>
       <a class="btn" href="/expenses/{{ expense.pk }}/edit/">✏️ Edit</a>

@@ -8,6 +8,8 @@ from decimal import Decimal, ROUND_DOWN
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.db import transaction
+from django.db.models import DecimalField, F, OuterRef, Subquery, Sum, Value
+from django.db.models.functions import Coalesce
 
 from .models import Category, Expense, Friend, Income, Share
 
@@ -93,3 +95,28 @@ def split_expense(user, amount, category, date, friends):
             shares.append(Share.objects.create(expense=expense, friend=friend, amount=amt))
 
     return expense, shares
+
+
+def with_my_share(qs):
+    """Annotate expenses with the friends' total and my own share.
+
+    friends_total = sum of this expense's Share rows (0 when it is not a split)
+    my_share      = amount - friends_total  -> what I actually spent
+
+    No model change and no data change: the shares already stored are enough.
+    """
+    friends = (
+        Share.objects.filter(expense=OuterRef("pk"))
+        .values("expense")
+        .annotate(s=Sum("amount"))
+        .values("s")[:1]
+    )
+    zero = Value(Decimal("0"), output_field=DecimalField(max_digits=12, decimal_places=2))
+    return qs.annotate(
+        friends_total=Coalesce(
+            Subquery(friends, output_field=DecimalField(max_digits=12, decimal_places=2)),
+            zero,
+        ),
+    ).annotate(
+        my_share=F("amount") - F("friends_total"),
+    )

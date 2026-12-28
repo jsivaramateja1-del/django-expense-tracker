@@ -181,7 +181,7 @@
       <span class="exp-emo" style="background:{{ e.bg }}">{{ e.icon }}</span>
       <div class="exp-main">
         <div class="exp-note">{{ e.note|default:"—" }}</div>
-        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }} · by {{ e.user }} {% for t in e.tags %}#{{ t }} {% endfor %}</div>
+        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }} · by {{ e.user }} {% for t in e.tags %}#{{ t }} {% endfor %}{% if e.is_split %} · split · my share {{ e.my_share }}{% endif %}</div>
 
       </div>
       <span class="exp-amt">{{ e.amount }}</span>
