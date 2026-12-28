@@ -6,6 +6,9 @@
   <div class="sec-head">
     <h2 data-i18n="reportTitle">Nela report</h2>
     <span class="hint">{{ month_label }}</span>
+    {% if can_export %}
+      <a class="btn btn-ink" href="/expenses/report/export/">Export CSV</a>
+    {% endif %}
   </div>
 
   <div class="panel balance-panel">

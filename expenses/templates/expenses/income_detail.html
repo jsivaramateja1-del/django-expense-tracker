@@ -22,7 +22,12 @@
       <div class="t"><span data-i18n="detailDate">Date</span><span class="mono">{{ income.date|date:"j F Y" }}</span></div>
     </div>
 
-    <a class="btn" href="/expenses/income/" data-i18n="back">← Back</a>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <a class="btn" href="/expenses/income/" data-i18n="back">← Back</a>
+      {% if perms.expenses.delete_income %}
+        <a class="btn btn-danger" href="/expenses/income/{{ income.pk }}/delete/">🗑️ Delete</a>
+      {% endif %}
+    </div>
   </div>
 </section>
 

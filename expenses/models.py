@@ -29,6 +29,10 @@ class Expense(models.Model):
     tags = models.ManyToManyField(Tag, blank=True)
     split_with = models.ManyToManyField(Friend, blank=True)
 
+    class Meta:
+        # Day 17 Level 3 — custom permission
+        permissions = [("can_export_report", "Can export the monthly report")]
+
     def __str__(self):
         return f"{self.category} · ₹{self.amount}"
 

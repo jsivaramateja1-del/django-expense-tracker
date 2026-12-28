@@ -1,12 +1,13 @@
 import calendar
+import csv
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Max, Sum
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
 from .models import Budget, Expense, Income
@@ -277,7 +278,55 @@ def report(request):
         "avg_daily_str": inr(avg_daily),
         "salary_pct": salary_pct,
         "salary_str": inr(salary) if salary else "",
+        "can_export": request.user.has_perm("expenses.can_export_report"),
     })
+
+
+@login_required
+@permission_required("expenses.delete_expense", raise_exception=True)
+def expense_delete(request, pk):
+    """Confirm on GET, delete only on POST (Day 17)."""
+    expense = get_object_or_404(Expense, pk=pk, user=request.user)
+    if request.method == "POST":
+        expense.delete()
+        return redirect("/expenses/")
+    return render(request, "expenses/expense_confirm_delete.html", {
+        "expense": expense,
+        "amount_str": inr(expense.amount),
+        "icon": ICON.get(expense.category, "💸"),
+        "bg": BG.get(expense.category, "var(--lime)"),
+    })
+
+
+@login_required
+@permission_required("expenses.delete_income", raise_exception=True)
+def income_delete(request, pk):
+    """Day 17 Level 1 — same flow for Income."""
+    income = get_object_or_404(Income, pk=pk, user=request.user)
+    if request.method == "POST":
+        income.delete()
+        return redirect("/expenses/income/")
+    return render(request, "expenses/income_confirm_delete.html", {
+        "income": income,
+        "amount_str": inr(income.amount),
+    })
+
+
+@login_required
+@permission_required("expenses.can_export_report", raise_exception=True)
+def report_export(request):
+    """Day 17 Level 3 — CSV export, only for users with can_export_report."""
+    today = date.today()
+    qs = (Expense.objects.filter(user=request.user,
+                                 date__year=today.year, date__month=today.month)
+          .order_by("date"))
+    response = HttpResponse(content_type="text/csv")
+    response["Content-Disposition"] = 'attachment; filename="report.csv"'
+    writer = csv.writer(response)
+    writer.writerow(["date", "category", "note", "amount"])
+    for e in qs:
+        writer.writerow([e.date, e.category, e.note, e.amount])
+    return response
 
 
 class ExpenseListView(LoginRequiredMixin, View):

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ income.source }} — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2>Delete {{ income.source }} · {{ amount_str }}?</h2>
+  </div>
+
+  <div class="panel" style="max-width:560px">
+    <div class="exp-item" style="box-shadow:none;border:0;padding:0;background:transparent">
+      <span class="exp-emo" style="background:var(--lime)">💰</span>
+      <div class="exp-main">
+        <div class="exp-note">{{ income.source }}</div>
+        <div class="exp-meta">{{ income.date|date:"j F Y" }}</div>
+      </div>
+      <span class="exp-amt" style="color:var(--teal)">{{ amount_str }}</span>
+    </div>
+
+    <p style="margin-top:14px">This cannot be undone.</p>
+
+    <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      {% csrf_token %}
+      <button class="btn btn-danger" type="submit">Yes, delete</button>
+      <a class="btn" href="/expenses/income/{{ income.pk }}/">Cancel</a>
+    </form>
+  </div>
+</section>
+
+{% endblock %}
