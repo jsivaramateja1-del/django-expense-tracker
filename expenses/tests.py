@@ -9,7 +9,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from .forms import BudgetForm, ExpenseForm, IncomeForm, SplitBillForm
-from .models import Budget, Category, Expense, Friend, Income, Share
+from .models import Budget, Category, Expense, Friend, Income, Share, Tag
 from .services import grant_owner_permissions, split_expense
 from .views import inr, user_totals
 
@@ -1067,3 +1067,136 @@ class PasswordChangeTemplateTests(TestCase):
         self.assertContains(page, "Your password is updated.")
         self.assertContains(page, 'class="panel auth-card"')
         self.assertNotContains(page, 'id="content"')
+
+
+class Day21ApiTests(TestCase):
+    """Day 21 — ExpenseSerializer / IncomeSerializer and the list + create API."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("apiuser", password="ApiPass@123")
+        self.other = User.objects.create_user("apiother", password="ApiPass@123")
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+        self.expense = Expense.objects.create(
+            user=self.user, amount=Decimal("250"), category="Food",
+            date=self.today, note="lunch")
+        tag = Tag.objects.create(name="Office")
+        self.expense.tags.add(tag)
+        Expense.objects.create(user=self.other, amount=Decimal("9999"), category="Food",
+                               date=self.today, note="not mine")
+
+    def test_list_returns_only_my_expenses_as_json(self):
+        r = self.client.get("/expenses/api/expenses/")
+        self.assertEqual(r.status_code, 200)
+        rows = r.json()
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["id"], self.expense.pk)
+        self.assertEqual(row["category"], "Food")
+        self.assertEqual(row["note"], "lunch")
+        self.assertEqual(row["amount"], "250.00")
+        self.assertEqual(row["username"], "apiuser")
+        self.assertEqual(row["tags"], ["Office"])
+        self.assertFalse(row["is_big"])
+
+    def test_list_needs_login(self):
+        self.client.logout()
+        r = self.client.get("/expenses/api/expenses/")
+        self.assertIn(r.status_code, (401, 403))
+
+    def test_create_returns_201_and_sets_the_user(self):
+        r = self.client.post("/expenses/api/expenses/", {
+            "amount": "349", "category": "Food", "date": str(self.today), "note": "Swiggy",
+        }, content_type="application/json")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(r.json()["note"], "Swiggy")
+        created = Expense.objects.get(note="Swiggy")
+        self.assertEqual(created.user, self.user)
+        self.assertEqual(created.amount, Decimal("349"))
+
+    def test_username_in_the_json_cannot_be_spoofed(self):
+        r = self.client.post("/expenses/api/expenses/", {
+            "amount": "10", "category": "Food", "date": str(self.today),
+            "note": "spoof", "username": "apiother", "user": self.other.pk,
+        }, content_type="application/json")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(Expense.objects.get(note="spoof").user, self.user)
+        self.assertEqual(r.json()["username"], "apiuser")
+
+    def test_negative_amount_is_400(self):
+        r = self.client.post("/expenses/api/expenses/", {
+            "amount": "-500", "category": "Food", "date": str(self.today),
+        }, content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Amount positive ga undali", str(r.json()["amount"]))
+
+    def test_future_date_is_400(self):
+        future = self.today + timedelta(days=5)
+        r = self.client.post("/expenses/api/expenses/", {
+            "amount": "50", "category": "Food", "date": str(future),
+        }, content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Future date", str(r.json()))
+
+    def test_is_big_true_for_1000_and_above(self):
+        r = self.client.post("/expenses/api/expenses/", {
+            "amount": "1000", "category": "Bills", "date": str(self.today), "note": "big",
+        }, content_type="application/json")
+        self.assertEqual(r.status_code, 201)
+        self.assertTrue(r.json()["is_big"])
+        r2 = self.client.post("/expenses/api/expenses/", {
+            "amount": "999.99", "category": "Bills", "date": str(self.today), "note": "small",
+        }, content_type="application/json")
+        self.assertFalse(r2.json()["is_big"])
+
+    def test_missing_fields_are_400(self):
+        r = self.client.post("/expenses/api/expenses/", {"note": "only a note"},
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("amount", r.json())
+        self.assertIn("category", r.json())
+
+    # ---- Level 1: income API ----
+
+    def test_income_list_and_create(self):
+        Income.objects.create(user=self.user, amount=Decimal("5000"), source="salary",
+                              date=self.today)
+        Income.objects.create(user=self.other, amount=Decimal("7777"), source="gift",
+                              date=self.today)
+        r = self.client.get("/expenses/api/incomes/")
+        self.assertEqual(r.status_code, 200)
+        rows = r.json()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["amount"], "5000.00")
+        self.assertEqual(rows[0]["source"], "salary")
+        self.assertEqual(rows[0]["username"], "apiuser")
+
+        created = self.client.post("/expenses/api/incomes/", {
+            "amount": "1200", "source": "freelance", "date": str(self.today),
+        }, content_type="application/json")
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(Income.objects.filter(user=self.user).count(), 2)
+
+    def test_income_negative_amount_is_400(self):
+        r = self.client.post("/expenses/api/incomes/", {
+            "amount": "-5", "source": "salary", "date": str(self.today),
+        }, content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Amount positive ga undali", str(r.json()["amount"]))
+
+    def test_income_future_date_is_400(self):
+        r = self.client.post("/expenses/api/incomes/", {
+            "amount": "100", "source": "gift", "date": str(self.today + timedelta(days=3)),
+        }, content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Future date", str(r.json()))
+
+    def test_serializer_fields_are_explicit(self):
+        """No fields = '__all__' — the user/password must never be serialized."""
+        from expenses.serializers import ExpenseSerializer, IncomeSerializer
+        for cls in (ExpenseSerializer, IncomeSerializer):
+            names = list(cls().fields.keys())
+            for bad in ("user", "password", "is_superuser", "is_staff", "groups"):
+                self.assertNotIn(bad, names)
+            self.assertIn("id", names)
+            self.assertIn("amount", names)

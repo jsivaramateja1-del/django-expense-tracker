@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, Sum
 from django.http import HttpResponse, JsonResponse
+from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -15,6 +16,7 @@ from django.utils import timezone
 
 from .forms import BudgetForm, ExpenseForm, FriendForm, IncomeForm, SplitBillForm
 from .models import Budget, Expense, Friend, Income, Share
+from .serializers import ExpenseSerializer, IncomeSerializer
 from .services import split_expense, with_my_share
 
 EXPENSES_PER_PAGE = 10
@@ -786,3 +788,30 @@ def api_report(request):
         ],
     })
 
+
+# ---------------- Day 21: serializers — list + create API ----------------
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def api_expenses(request):
+    """GET: my expenses as JSON. POST: validate the JSON, save it for me, 201 Created."""
+    if request.method == "GET":
+        qs = Expense.objects.filter(user=request.user).order_by("-date")
+        return Response(ExpenseSerializer(qs, many=True).data)
+    serializer = ExpenseSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)   # invalid -> 400 with the error JSON
+    serializer.save(user=request.user)          # the user comes from the session, never the JSON
+    return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET", "POST"])
+@permission_classes([IsAuthenticated])
+def api_incomes(request):
+    """Day 21 Level 1 — the same list + create API for income."""
+    if request.method == "GET":
+        qs = Income.objects.filter(user=request.user).order_by("-date")
+        return Response(IncomeSerializer(qs, many=True).data)
+    serializer = IncomeSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    serializer.save(user=request.user)
+    return Response(serializer.data, status=status.HTTP_201_CREATED)
