@@ -4,9 +4,29 @@
 
 <section class="sec wrap" style="padding-top:56px">
   <div class="sec-head">
-    <h2>All {{ name }} expenses</h2>
+    <h2>{{ name }} expenses</h2>
+    <span class="hint">{{ count }} entries · Total {{ total_str }}</span>
   </div>
-  <a class="btn" href="/expenses/" data-i18n="back">← Back</a>
+
+  <div class="exp-list">
+    {% for e in expenses %}
+    <div class="exp-item">
+      <span class="exp-emo" style="background:{{ e.bg }}">{{ e.icon }}</span>
+      <div class="exp-main">
+        <div class="exp-note">{{ e.note|default:"—" }}</div>
+        <div class="exp-meta">{{ e.date|date:"j M Y" }} · {{ e.category }}</div>
+      </div>
+      <span class="exp-amt">{{ e.amount }}</span>
+      <a class="del" href="/expenses/{{ e.pk }}/" aria-label="View expense">→</a>
+    </div>
+    {% empty %}
+    <div class="empty">Inka {{ name }} karchulu levu</div>
+    {% endfor %}
+  </div>
+
+  <div style="margin-top:18px">
+    <a class="btn" href="/expenses/" data-i18n="back">← Back</a>
+  </div>
 </section>
 
 {% endblock %}

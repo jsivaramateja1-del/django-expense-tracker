@@ -200,7 +200,27 @@ def expense_detail(request, pk):
 
 @login_required
 def expense_category(request, name):
-    return render(request, "expenses/expense_category.html", {"name": name})
+    """All of this user's expenses in one category, with the total."""
+    qs = (Expense.objects.filter(user=request.user, category__iexact=name)
+          .order_by("-date"))
+    expenses = []
+    for e in qs:
+        expenses.append({
+            "pk": e.pk,
+            "category": e.category,
+            "note": e.note,
+            "date": e.date,
+            "amount": inr(e.amount),
+            "icon": ICON.get(e.category, "💸"),
+            "bg": BG.get(e.category, "var(--lime)"),
+        })
+    total = qs.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    return render(request, "expenses/expense_category.html", {
+        "name": name,
+        "expenses": expenses,
+        "count": len(expenses),
+        "total_str": inr(total),
+    })
 
 
 @login_required
