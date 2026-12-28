@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}429 — too many attempts — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="panel auth-card">
+    <h2>429 — too many attempts</h2>
+    <p>Konni nimisham aagandi, tarvata malli try cheyandi.</p>
+    <p class="mono" style="font-size:.78rem">Try again in about {{ retry_after }} seconds.</p>
+    <a class="btn btn-ink" href="/expenses/">Back to expenses</a>
+  </div>
+</section>
+
+{% endblock %}
