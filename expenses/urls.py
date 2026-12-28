@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/summary/", views.api_summary),
     path("api/report/", views.api_report),
     path("add/", views.expense_create),
+    path("undo-delete/", views.expense_undo_delete),
     path("split/", views.split_bill),
     path("income/", views.income_list),
     path("income/add/", views.income_create),

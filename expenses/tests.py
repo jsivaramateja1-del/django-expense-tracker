@@ -660,3 +660,64 @@ class StarterDataTests(TestCase):
         self.assertEqual(page.context["spent_str"], "₹0.00")
         self.assertEqual(page.context["shown_count"], 0)
         self.assertContains(page, "Inka em karchu kaale")
+
+
+class UndoDeleteTests(TestCase):
+    """The delete toast offers Undo, which puts the expense back."""
+
+    def setUp(self):
+        from expenses.services import grant_owner_permissions
+        self.user = User.objects.create_user("undouser", password="UndoPass@123")
+        grant_owner_permissions(self.user)
+        self.user = User.objects.get(pk=self.user.pk)
+        self.client.force_login(self.user)
+        self.expense = Expense.objects.create(
+            user=self.user, amount=Decimal("42.50"), category="Food",
+            date=timezone.localdate(), note="undo me")
+
+    def test_ajax_delete_offers_undo_and_undo_restores_the_expense(self):
+        res = self.client.post("/expenses/%d/delete/" % self.expense.pk,
+                               HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json()["ok"])
+        self.assertEqual(res.json()["undo_url"], "/expenses/undo-delete/")
+        self.assertFalse(Expense.objects.filter(pk=self.expense.pk).exists())
+
+        self.client.post("/expenses/undo-delete/")
+        back = Expense.objects.get(user=self.user, note="undo me")
+        self.assertEqual(back.amount, Decimal("42.50"))
+        self.assertEqual(back.category, "Food")
+        self.assertEqual(back.date, timezone.localdate())
+
+    def test_normal_delete_shows_the_undo_toast(self):
+        res = self.client.post("/expenses/%d/delete/" % self.expense.pk)
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(res["Location"], "/expenses/?undo=1")
+        page = self.client.get("/expenses/?undo=1")
+        self.assertTrue(page.context["undo_toast"])
+        self.assertContains(page, "undo-delete")
+
+    def test_undo_restores_tags_and_shares(self):
+        from expenses.models import Tag
+        friend = Friend.objects.create(user=self.user, name="Ravi")
+        tag = Tag.objects.create(name="chai")
+        self.expense.tags.add(tag)
+        Share.objects.create(expense=self.expense, friend=friend, amount=Decimal("20.00"))
+        self.client.post("/expenses/%d/delete/" % self.expense.pk)
+        self.client.post("/expenses/undo-delete/")
+        back = Expense.objects.get(user=self.user, note="undo me")
+        self.assertIn(tag, back.tags.all())
+        self.assertEqual(back.share_set.count(), 1)
+        self.assertEqual(back.share_set.first().friend, friend)
+
+    def test_undo_without_a_deleted_expense_does_nothing(self):
+        res = self.client.post("/expenses/undo-delete/")
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(Expense.objects.filter(user=self.user).count(), 1)
+
+    def test_undo_only_restores_for_the_same_user(self):
+        other = User.objects.create_user("otheruser", password="OtherPass@123")
+        self.client.post("/expenses/%d/delete/" % self.expense.pk)
+        self.client.force_login(other)
+        self.client.post("/expenses/undo-delete/")
+        self.assertFalse(Expense.objects.filter(user=other).exists())

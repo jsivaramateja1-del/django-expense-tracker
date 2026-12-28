@@ -7,6 +7,32 @@
     var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
     return m ? decodeURIComponent(m[1]) : "";
   }
+  function undoToast(){
+    var box = document.getElementById("toasts");
+    if (!box) return;
+    if (document.getElementById("undoToast")) return;
+    var toast = document.createElement("div");
+    toast.className = "toast";
+    toast.id = "undoToast";
+    toast.appendChild(document.createTextNode("Deleted "));
+    var btn = document.createElement("button");
+    btn.className = "undo";
+    btn.type = "button";
+    btn.textContent = "Undo";
+    btn.setAttribute("data-undo-url", "/expenses/undo-delete/");
+    toast.appendChild(btn);
+    box.appendChild(toast);
+    wireUndo(btn);
+  }
+  function wireUndo(btn){
+    btn.addEventListener("click", function(){
+      fetch(btn.getAttribute("data-undo-url"), {
+        method: "POST",
+        headers: { "X-CSRFToken": getCookie("csrftoken") }
+      }).then(function(res){ if (res.ok) location.reload(); });
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-undo-url]"), wireUndo);
   Array.prototype.forEach.call(document.querySelectorAll("[data-delete-url]"), function(btn){
     btn.addEventListener("click", function(){
       if (!confirm("Delete this expense?")) return;
@@ -20,6 +46,7 @@
         if (res.ok) {
           var row = btn.closest(".exp-item");
           if (row) row.remove();
+          undoToast();
         } else {
           alert("Could not delete (" + res.status + ")");
         }
@@ -30,6 +57,10 @@
 </script>
 {% endblock %}
 {% block content %}
+
+<div class="toasts" id="toasts">
+  {% if undo_toast %}<div class="toast" id="undoToast">Deleted <button class="undo" type="button" data-undo-url="/expenses/undo-delete/">Undo</button></div>{% endif %}
+</div>
 
 <section class="hero">
   <div>

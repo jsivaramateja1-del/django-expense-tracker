@@ -1,6 +1,6 @@
 import calendar
 import csv
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required, permission_required
@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .forms import BudgetForm, ExpenseForm, IncomeForm, SplitBillForm
-from .models import Budget, Expense, Income
+from .models import Budget, Expense, Friend, Income, Share
 from .services import split_expense, with_my_share
 
 EXPENSES_PER_PAGE = 10
@@ -284,6 +284,7 @@ def expense_list(request):
                 else (("Budget daatindi — over by %s" % ctx["over_str"]) if ctx["over"]
                       else ("Ee nela inka %s undi ÷ %d rojulu" % (ctx["left_str"], ctx["days_left"]))),
         "buddy_line": "Mastu paisal unnai",
+        "undo_toast": request.GET.get("undo") == "1" and "undo_expense" in request.session,
     })
     return render(request, "expenses/expense_list.html", ctx)
 
@@ -435,19 +436,58 @@ def report(request):
 @login_required
 @permission_required("expenses.delete_expense", raise_exception=True)
 def expense_delete(request, pk):
-    """Confirm on GET, delete only on POST (Day 17)."""
+    """Confirm on GET, delete only on POST (Day 17).
+
+    The deleted row is remembered in the session so the list can offer Undo.
+    """
     expense = get_object_or_404(Expense, pk=pk, user=request.user)
     if request.method == "POST":
+        request.session["undo_expense"] = {
+            "amount": str(expense.amount),
+            "category": expense.category,
+            "date": expense.date.isoformat(),
+            "note": expense.note,
+            "tag_ids": list(expense.tags.values_list("id", flat=True)),
+            "shares": [
+                {"friend_id": s.friend_id, "amount": str(s.amount)}
+                for s in expense.share_set.all()
+            ],
+        }
         expense.delete()
         if request.headers.get("x-requested-with") == "XMLHttpRequest":
-            return JsonResponse({"ok": True})
-        return redirect("/expenses/")
+            return JsonResponse({"ok": True, "undo_url": "/expenses/undo-delete/"})
+        return redirect("/expenses/?undo=1")
     return render(request, "expenses/expense_confirm_delete.html", {
         "expense": expense,
         "amount_str": inr(expense.amount),
         "icon": ICON.get(expense.category, "💸"),
         "bg": BG.get(expense.category, "var(--lime)"),
     })
+
+
+@login_required
+def expense_undo_delete(request):
+    """Put back the expense that was just deleted (Undo on the toast)."""
+    data = request.session.get("undo_expense")
+    if request.method != "POST" or not data:
+        return redirect("/expenses/")
+    request.session.pop("undo_expense", None)
+    expense = Expense.objects.create(
+        user=request.user,
+        amount=Decimal(data["amount"]),
+        category=data["category"],
+        date=date.fromisoformat(data["date"]),
+        note=data.get("note", ""),
+    )
+    tag_ids = data.get("tag_ids") or []
+    if tag_ids:
+        expense.tags.set(tag_ids)
+    for s in data.get("shares", []):
+        if Friend.objects.filter(pk=s["friend_id"], user=request.user).exists():
+            Share.objects.create(
+                expense=expense, friend_id=s["friend_id"], amount=Decimal(s["amount"])
+            )
+    return redirect("/expenses/")
 
 
 @login_required
