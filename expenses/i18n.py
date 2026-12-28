@@ -190,7 +190,7 @@ TEXT = {
         "filterMonth": "Ee nela", "filterSplit": "Bill split",
         "empty": "Inka em karchu kaale. Nammala?",
         "budgetTitle": "Budget lekka", "overCat": "Daatindi — {amt} ekkuva",
-        "budgetsEmpty": "Inka budget ledu — okati add cheyyi",
+        "budgetsEmpty": "Inka budget ledu — eeda add cheyyi",
         "pagePrev": "← Prev", "pageNext": "Next →",
         "pageOf": "Page {p} / {t}",
         "viewExpense": "Karchu chudu", "deleteExpense": "Karchu teesey",
@@ -218,7 +218,7 @@ TEXT = {
 
         # ---- friends ----
         "friendsTitle": "Friends", "addFriend": "+ Friend add",
-        "friendsEmpty": "Inka friends ledu — okati add cheyyi, tarvata bill split cheyyochu",
+        "friendsEmpty": "Inka friends ledu — jaldi ga okati add cheyyi, tarvata bill split cheyyochu",
         "friendsCount": {"one": "1 friend", "other": "{n} friends"},
         "sharesCount": {"one": "1 share", "other": "{n} shares"},
         "noSharesYet": "inka shares levu", "noPhone": "phone ledu",
@@ -246,7 +246,7 @@ TEXT = {
         "reportTitle": "Nela report", "exportCsv": "CSV export",
         "noExpensesThisMonth": "Ee nela em karchu ledu",
         "budgetAlerts": "Budget alerts",
-        "reportBudgetsEmpty": "Inka budget ledu — Budgets lo add cheyyi",
+        "reportBudgetsEmpty": "Inka budget ledu — aada add cheyyi",
         "biggest": "Pedda karchu", "avgDaily": "Rojuki average",
         "salaryLine": "Salary lo {p}% karchu ayyindi",
         "overPct": "🚨 Budget daatindi — {p}%", "warnPct": "⚠️ 80% daatindi — {p}%",
