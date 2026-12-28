@@ -19,6 +19,20 @@ STARTER_CATEGORIES = [
 ]
 
 
+def give_starter_pack(user):
+    """Starter categories + welcome income + welcome expense for an existing user."""
+    with transaction.atomic():
+        for name, icon, color in STARTER_CATEGORIES:
+            Category.objects.get_or_create(
+                name=name,
+                defaults={"icon": icon, "color": color},
+            )
+        Income.objects.create(user=user, amount=0, source="other", date="2026-01-01")
+        Expense.objects.create(
+            user=user, amount=0, category="Welcome", date="2026-01-01", note="First entry"
+        )
+
+
 def create_user_with_starter(username, password):
     """Create a user + starter pack in ONE transaction (all or nothing).
 
@@ -31,17 +45,7 @@ def create_user_with_starter(username, password):
     """
     with transaction.atomic():
         user = User.objects.create_user(username, password=password)
-
-        for name, icon, color in STARTER_CATEGORIES:
-            Category.objects.get_or_create(
-                name=name,
-                defaults={"icon": icon, "color": color},
-            )
-
-        Income.objects.create(user=user, amount=0, source="other", date="2026-01-01")
-        Expense.objects.create(
-            user=user, amount=0, category="Welcome", date="2026-01-01", note="First entry"
-        )
+        give_starter_pack(user)
 
         # runs only if the transaction commits — not on rollback
         transaction.on_commit(lambda: print("Email sent to", username))

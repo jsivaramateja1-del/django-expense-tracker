@@ -2,6 +2,8 @@ import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Max, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, render
@@ -36,8 +38,8 @@ def inr(value, dec=2):
     return sign + "₹" + whole + "." + frac
 
 
-def _streak():
-    dates = set(Expense.objects.values_list("date", flat=True))
+def _streak(user):
+    dates = set(Expense.objects.filter(user=user).values_list("date", flat=True))
     d = date.today()
     if d not in dates:
         d -= timedelta(days=1)
@@ -48,9 +50,9 @@ def _streak():
     return n
 
 
-def _summary():
+def _summary(user):
     today = date.today()
-    month = Expense.objects.filter(date__year=today.year, date__month=today.month)
+    month = Expense.objects.filter(user=user, date__year=today.year, date__month=today.month)
     spent = month.aggregate(t=Sum("amount"))["t"] or Decimal("0")
     by = {c: Decimal("0") for c in BUDGETS}
     for row in month.values("category").annotate(t=Sum("amount")):
@@ -73,7 +75,7 @@ def _summary():
     else:
         mood = "shocked"
 
-    streak = _streak()
+    streak = _streak(user)
 
     cats = []
     rows = []
@@ -113,8 +115,10 @@ def _summary():
     }
 
 
+@login_required
 def expense_list(request):
-    qs = (Expense.objects.select_related("user").prefetch_related("tags").order_by("-date"))
+    qs = (Expense.objects.filter(user=request.user)
+          .select_related("user").prefetch_related("tags").order_by("-date"))
     category = request.GET.get("category")
     if category:
         qs = qs.filter(category__iexact=category)
@@ -134,17 +138,18 @@ def expense_list(request):
             "bg": BG.get(e.category, "var(--lime)"),
             "user": e.user.username,
             "tags": [t.name for t in e.tags.all()],
-
         })
 
-    expense_total = Expense.objects.aggregate(t=Sum("amount"))["t"] or Decimal("0")
-    income_total = Income.objects.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    mine = Expense.objects.filter(user=request.user)
+    expense_total = mine.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    income_total = (Income.objects.filter(user=request.user)
+                    .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
     balance = income_total - expense_total
-    by_category = (Expense.objects.values("category")
+    by_category = (mine.values("category")
                    .annotate(total=Sum("amount"), n=Count("id"))
                    .order_by("-total"))
 
-    ctx = _summary()
+    ctx = _summary(request.user)
     ctx.update({
         "total_str": inr(expense_total),
         "by_category": by_category,
@@ -154,7 +159,7 @@ def expense_list(request):
         "balance_negative": balance < 0,
         "expenses": expenses,
         "shown_count": len(expenses),
-        "total_count": Expense.objects.count(),
+        "total_count": mine.count(),
         "category": category or "",
         "month_this": request.GET.get("month") == "this",
         "note_kind": "over" if ctx["over"] else "left",
@@ -165,8 +170,9 @@ def expense_list(request):
     return render(request, "expenses/expense_list.html", ctx)
 
 
+@login_required
 def expense_detail(request, pk):
-    expense = get_object_or_404(Expense, pk=pk)
+    expense = get_object_or_404(Expense, pk=pk, user=request.user)
     return render(request, "expenses/expense_detail.html", {
         "expense": expense,
         "amount_str": inr(expense.amount),
@@ -175,13 +181,15 @@ def expense_detail(request, pk):
     })
 
 
+@login_required
 def expense_category(request, name):
     return render(request, "expenses/expense_category.html", {"name": name})
 
 
+@login_required
 def income_list(request):
     incomes = []
-    for i in Income.objects.select_related("user").order_by("-date"):
+    for i in Income.objects.filter(user=request.user).select_related("user").order_by("-date"):
         incomes.append({"pk": i.pk, "source": i.source, "date": i.date,
                         "amount_str": inr(i.amount), "user": i.user.username})
     return render(request, "expenses/income_list.html", {
@@ -190,17 +198,21 @@ def income_list(request):
     })
 
 
+@login_required
 def income_detail(request, pk):
-    income = get_object_or_404(Income, pk=pk)
+    income = get_object_or_404(Income, pk=pk, user=request.user)
     return render(request, "expenses/income_detail.html", {
         "income": income,
         "amount_str": inr(income.amount),
     })
 
 
+@login_required
 def budgets(request):
     rows = []
-    for b in Budget.objects.select_related("category", "user").filter(category__is_active=True):
+    for b in (Budget.objects.filter(user=request.user)
+              .select_related("category", "user")
+              .filter(category__is_active=True)):
         rows.append({
             "pk": b.pk,
             "name": b.category.name,
@@ -212,10 +224,13 @@ def budgets(request):
     return render(request, "expenses/budgets.html", {"budgets": rows})
 
 
+@login_required
 def report(request):
     today = date.today()
-    month_exp = Expense.objects.filter(date__year=today.year, date__month=today.month)
-    month_inc = Income.objects.filter(date__year=today.year, date__month=today.month)
+    month_exp = Expense.objects.filter(user=request.user,
+                                       date__year=today.year, date__month=today.month)
+    month_inc = Income.objects.filter(user=request.user,
+                                      date__year=today.year, date__month=today.month)
 
     income_total = month_inc.aggregate(t=Sum("amount"))["t"] or Decimal("0")
     expense_total = month_exp.aggregate(t=Sum("amount"))["t"] or Decimal("0")
@@ -226,7 +241,8 @@ def report(request):
                    .order_by("-total"))
 
     alerts = []
-    for b in Budget.objects.select_related("category").filter(category__is_active=True):
+    for b in (Budget.objects.filter(user=request.user).select_related("category")
+              .filter(category__is_active=True)):
         spent = month_exp.filter(category=b.category.name).aggregate(t=Sum("amount"))["t"] or Decimal("0")
         pct = int(round(float(spent) / float(b.limit) * 100)) if b.limit else 0
         alerts.append({
@@ -264,11 +280,11 @@ def report(request):
     })
 
 
-class ExpenseListView(View):
+class ExpenseListView(LoginRequiredMixin, View):
     def get(self, request):
         return HttpResponse("My Expenses Page (class view)")
 
 
-class ExpenseDetailView(View):
+class ExpenseDetailView(LoginRequiredMixin, View):
     def get(self, request, pk):
         return HttpResponse(f"Expense number {pk} details (class view)")
