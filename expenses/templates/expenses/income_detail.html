@@ -24,6 +24,7 @@
 
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <a class="btn" href="/expenses/income/" data-i18n="back">← Back</a>
+      <a class="btn" href="/expenses/income/{{ income.pk }}/edit/">✏️ Edit</a>
       {% if perms.expenses.delete_income %}
         <a class="btn btn-danger" href="/expenses/income/{{ income.pk }}/delete/">🗑️ Delete</a>
       {% endif %}

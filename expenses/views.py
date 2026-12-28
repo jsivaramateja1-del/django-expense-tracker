@@ -10,7 +10,9 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
+from .forms import BudgetForm, ExpenseForm, IncomeForm, SplitBillForm
 from .models import Budget, Expense, Income
+from .services import split_expense
 
 MONTH_BUDGET = Decimal("6000")
 BUDGETS = {"Food": Decimal("3000"), "Travel": Decimal("500"), "Bills": Decimal("2500")}
@@ -329,6 +331,100 @@ def report_export(request):
     for e in qs:
         writer.writerow([e.date, e.category, e.note, e.amount])
     return response
+
+
+@login_required
+def expense_create(request):
+    """Day 19 — Add Expense with ModelForm + server-side validation."""
+    if request.method == "POST":
+        form = ExpenseForm(request.POST)
+        if form.is_valid():
+            expense = form.save(commit=False)
+            expense.user = request.user
+            expense.save()
+            form.save_m2m()
+            return redirect("/expenses/")
+    else:
+        form = ExpenseForm()
+    return render(request, "expenses/expense_form.html", {"form": form, "title": "Add Expense"})
+
+
+@login_required
+def expense_edit(request, pk):
+    """Day 19 Level 2 — edit an existing expense (same form, instance=)."""
+    expense = get_object_or_404(Expense, pk=pk, user=request.user)
+    if request.method == "POST":
+        form = ExpenseForm(request.POST, instance=expense)
+        if form.is_valid():
+            form.save()
+            return redirect(f"/expenses/{expense.pk}/")
+    else:
+        form = ExpenseForm(instance=expense)
+    return render(request, "expenses/expense_form.html", {
+        "form": form, "title": "Edit expense", "expense": expense,
+    })
+
+
+@login_required
+def income_create(request):
+    """Day 19 Level 1 — Add Income."""
+    if request.method == "POST":
+        form = IncomeForm(request.POST)
+        if form.is_valid():
+            income = form.save(commit=False)
+            income.user = request.user
+            income.save()
+            return redirect("/expenses/income/")
+    else:
+        form = IncomeForm()
+    return render(request, "expenses/income_form.html", {"form": form, "title": "Add income"})
+
+
+@login_required
+def income_edit(request, pk):
+    income = get_object_or_404(Income, pk=pk, user=request.user)
+    if request.method == "POST":
+        form = IncomeForm(request.POST, instance=income)
+        if form.is_valid():
+            form.save()
+            return redirect(f"/expenses/income/{income.pk}/")
+    else:
+        form = IncomeForm(instance=income)
+    return render(request, "expenses/income_form.html", {
+        "form": form, "title": "Edit income", "income": income,
+    })
+
+
+@login_required
+def budget_create(request):
+    """Day 19 Level 3 — one budget per category per user."""
+    if request.method == "POST":
+        form = BudgetForm(request.POST, user=request.user)
+        if form.is_valid():
+            budget = form.save(commit=False)
+            budget.user = request.user
+            budget.save()
+            return redirect("/expenses/budgets/")
+    else:
+        form = BudgetForm(user=request.user)
+    return render(request, "expenses/budget_form.html", {"form": form, "title": "Add budget"})
+
+
+@login_required
+def split_bill(request):
+    """Day 19 Level 3 — split a bill between friends (Day 14 split_expense)."""
+    if request.method == "POST":
+        form = SplitBillForm(request.POST, user=request.user)
+        if form.is_valid():
+            data = form.cleaned_data
+            expense, _shares = split_expense(
+                request.user, data["amount"], data["category"], data["date"],
+                list(data["friends"]),
+            )
+            return redirect(f"/expenses/{expense.pk}/")
+    else:
+        form = SplitBillForm(user=request.user)
+    return render(request, "expenses/split_form.html", {"form": form, "title": "Split a bill"})
 
 
 class ExpenseListView(LoginRequiredMixin, View):

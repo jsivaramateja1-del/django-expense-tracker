@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2>{{ title }}</h2>
+    {% if income %}<span class="hint">#{{ income.pk }}</span>{% endif %}
+  </div>
+
+  <div class="panel auth-card" style="max-width:560px">
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button class="btn btn-ink" type="submit">Save</button>
+      <a class="btn" href="/expenses/income/">Cancel</a>
+    </form>
+  </div>
+</section>
+
+{% endblock %}
