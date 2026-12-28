@@ -7,6 +7,9 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Max, Sum
 from django.http import HttpResponse, JsonResponse
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
@@ -118,6 +121,17 @@ def _summary(user):
     }
 
 
+def user_totals(user):
+    """Total income, total expense and balance for one user (reused by the list page and the API)."""
+    expense_total = Expense.objects.filter(user=user).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    income_total = Income.objects.filter(user=user).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    return {
+        "total_income": income_total,
+        "total_expense": expense_total,
+        "balance": income_total - expense_total,
+    }
+
+
 @login_required
 def expense_list(request):
     qs = (Expense.objects.filter(user=request.user)
@@ -144,10 +158,10 @@ def expense_list(request):
         })
 
     mine = Expense.objects.filter(user=request.user)
-    expense_total = mine.aggregate(t=Sum("amount"))["t"] or Decimal("0")
-    income_total = (Income.objects.filter(user=request.user)
-                    .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
-    balance = income_total - expense_total
+    totals = user_totals(request.user)
+    expense_total = totals["total_expense"]
+    income_total = totals["total_income"]
+    balance = totals["balance"]
     by_category = (mine.values("category")
                    .annotate(total=Sum("amount"), n=Count("id"))
                    .order_by("-total"))
@@ -425,6 +439,64 @@ def split_bill(request):
     else:
         form = SplitBillForm(user=request.user)
     return render(request, "expenses/split_form.html", {"form": form, "title": "Split a bill"})
+
+
+# ---------------- Day 20: API (DRF) ----------------
+
+def api_hello(request):
+    """Step 1 — plain Django JSON, no DRF."""
+    return JsonResponse({"app": "Expense Tracker", "day": 20})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def api_summary(request):
+    """Step 3 + Level 1 — user summary with income, expense and balance."""
+    qs = Expense.objects.filter(user=request.user)
+    data = qs.aggregate(total=Sum("amount"), count=Count("id"))
+    totals = user_totals(request.user)
+    return Response({
+        "user": request.user.username,
+        "total": data["total"] or 0,
+        "count": data["count"],
+        "total_income": totals["total_income"],
+        "total_expense": totals["total_expense"],
+        "balance": totals["balance"],
+    })
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def api_report(request):
+    """Level 2 — /expenses/api/report/?month=2026-12 (default: this month)."""
+    month = request.query_params.get("month")
+    today = date.today()
+    if month:
+        try:
+            year, mon = [int(x) for x in month.split("-")]
+            if not (1 <= mon <= 12):
+                raise ValueError
+        except ValueError:
+            return Response(
+                {"error": "month format YYYY-MM avvali (ex: 2026-12)"}, status=400
+            )
+    else:
+        year, mon = today.year, today.month
+
+    exp = Expense.objects.filter(user=request.user, date__year=year, date__month=mon)
+    inc = Income.objects.filter(user=request.user, date__year=year, date__month=mon)
+    income_total = inc.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    expense_total = exp.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    by_category = list(
+        exp.values("category").annotate(total=Sum("amount"), n=Count("id")).order_by("-total")
+    )
+    return Response({
+        "month": "%04d-%02d" % (year, mon),
+        "total_income": income_total,
+        "total_expense": expense_total,
+        "balance": income_total - expense_total,
+        "by_category": by_category,
+    })
 
 
 class ExpenseListView(LoginRequiredMixin, View):
