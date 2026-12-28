@@ -35,6 +35,7 @@ A student expense tracker built with Django 6.1 (following the Eknal 30 Days Dja
 | `DJANGO_SECRET_KEY` | – | required when DEBUG is off; set a long random value |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | comma separated host names |
 | `DJANGO_HTTPS` | `0` | `1` = site is served over HTTPS: SSL redirect, secure cookies, 1-hour HSTS |
+| `DJANGO_SEED_PASSWORD` | – | password for the sample user of `manage.py seed`; empty = generated and printed once |
 
 ## Run locally
 
@@ -93,3 +94,13 @@ pagination, isolation for friends/shares/budgets, local static assets.
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — environment variables, `migrate`,
 `grant_delete_perms`, `collectstatic`, `check --deploy` and rollback.
+
+## Seed data
+
+```bash
+set DJANGO_DEBUG=1
+python manage.py seed
+```
+
+`seed` refuses to run when DEBUG is off. It takes the sample user's password from
+`DJANGO_SEED_PASSWORD`; if that is empty it generates one and prints it once.

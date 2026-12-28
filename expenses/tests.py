@@ -575,3 +575,53 @@ class SplitShareTests(TestCase):
         lines = body.decode().splitlines()
         self.assertEqual(lines[0], "date,category,note,amount,bill_total,friends_share")
         self.assertIn("33.33,100.00,66.67", lines[1])
+
+
+class SeedCommandTests(TestCase):
+    """seed: no fixed password, env var or generated, refuses when DEBUG is off."""
+
+    def _run(self, **env):
+        import os
+        from io import StringIO
+        from unittest import mock
+        from django.core.management import call_command
+        out = StringIO()
+        with mock.patch.dict(os.environ, env, clear=False):
+            call_command("seed", stdout=out)
+        return out.getvalue()
+
+    def test_seed_refuses_when_debug_is_off(self):
+        from django.core.management.base import CommandError
+        from django.test import override_settings
+        with override_settings(DEBUG=False):
+            with self.assertRaises(CommandError):
+                self._run()
+        self.assertFalse(User.objects.filter(username="teja").exists())
+
+    def test_seed_generates_a_password_instead_of_the_old_fixed_one(self):
+        from django.test import override_settings
+        with override_settings(DEBUG=True):
+            out = self._run(DJANGO_SEED_PASSWORD="")
+        user = User.objects.get(username="teja")
+        self.assertFalse(user.check_password("pass12345"))
+        self.assertIn("Generated a local password", out)
+        # the printed password is the one that works
+        printed = out.split("(shown once): ")[1].strip().splitlines()[0]
+        self.assertTrue(user.check_password(printed))
+
+    def test_seed_takes_the_password_from_the_environment(self):
+        from django.test import override_settings
+        with override_settings(DEBUG=True):
+            out = self._run(DJANGO_SEED_PASSWORD="SeedEnvPass@123")
+        user = User.objects.get(username="teja")
+        self.assertTrue(user.check_password("SeedEnvPass@123"))
+        self.assertNotIn("SeedEnvPass@123", out)      # the value is never echoed
+        self.assertIn("DJANGO_SEED_PASSWORD", out)
+
+    def test_seed_creates_sample_data(self):
+        from django.test import override_settings
+        with override_settings(DEBUG=True):
+            self._run(DJANGO_SEED_PASSWORD="SeedEnvPass@123")
+        self.assertTrue(Expense.objects.filter(user__username="teja").exists())
+        self.assertTrue(Income.objects.filter(user__username="teja").exists())
+        self.assertTrue(Budget.objects.filter(user__username="teja").exists())
