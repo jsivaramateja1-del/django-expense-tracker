@@ -9,6 +9,8 @@ urlpatterns = [
     path("budgets/<int:pk>/edit/", views.budget_edit),
     path("budgets/<int:pk>/delete/", views.budget_delete),
     path("report/", views.report),
+    path("views/", views.views_page),
+    path("privacy/", views.privacy_page),
     path("report/export/", views.report_export),
     path("api/hello/", views.api_hello),
     path("api/summary/", views.api_summary),

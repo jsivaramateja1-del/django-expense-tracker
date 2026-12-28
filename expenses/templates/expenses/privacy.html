@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Privacy — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2 data-i18n="privacyTitle">Privacy</h2>
+  </div>
+  <p class="lead" data-i18n="privacyLead">What this app stores about you, who can see it, and how to get it deleted.</p>
+
+  <div class="panel">
+    <h3 data-i18n="privacyStoredTitle">What is stored</h3>
+    <ul class="insights">
+      <li data-i18n="privacyStoredAccount">Your account: username, email (if you gave one), phone (if you gave one), monthly salary (if you gave one), currency, and a hashed password. The password itself is never stored.</li>
+      <li data-i18n="privacyStoredMoney">The expenses, income, budgets, friends and split shares you enter — with their dates, notes, categories and tags.</li>
+      <li data-i18n="privacyStoredBrowser">In your own browser only: theme, language and the memes switch (localStorage). These are not sent to the server.</li>
+      <li data-i18n="privacyStoredCookie">A session cookie (to keep you logged in) and a CSRF cookie (to protect forms).</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3 data-i18n="privacyWhoTitle">Who can see it</h3>
+    <ul class="insights">
+      <li data-i18n="privacyWhoYou">You, on your own pages — every list and total is filtered to your account.</li>
+      <li data-i18n="privacyWhoAdmin">The site admin (staff accounts). The Django admin lists every user's expenses, income, budgets, friends and shares, and can edit or delete them. This is not a private vault.</li>
+      <li data-i18n="privacyWhoOthers">Other users cannot open your records: links to another user's expense, income, budget or friend return 404.</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3 data-i18n="privacyDeleteTitle">How to get it deleted</h3>
+    <p data-i18n="privacyDeleteText">There is no delete-my-account button yet. Ask the site admin to delete your account; deleting your user removes your expenses, income, budgets, friends and shares with it. You can also delete single expenses, income entries, budgets and friends yourself.</p>
+    <p class="hint" data-i18n="privacyContact">Contact: the site admin of this deployment.</p>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3 data-i18n="privacyNoTitle">What the app does not do</h3>
+    <ul class="insights">
+      <li data-i18n="privacyNoTracking">No analytics, no advertising, no tracking pixels.</li>
+      <li data-i18n="privacyNoAi">No external AI service — the tips are plain rules on your own numbers, computed on the server.</li>
+      <li data-i18n="privacyNoShare">Your data is not sent to any other service.</li>
+    </ul>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h3 data-i18n="privacyProtectTitle">What protection is actually in place</h3>
+    <p data-i18n="privacyProtectText">Passwords are hashed by Django. Forms are CSRF-protected. Login, signup and password reset are rate limited. Everything else depends on where you host it: this code has no encryption at rest beyond the database, no two-factor login and no audit log.</p>
+  </div>
+</section>
+
+{% endblock %}

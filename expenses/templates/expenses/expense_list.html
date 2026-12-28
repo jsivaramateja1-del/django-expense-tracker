@@ -14,12 +14,26 @@
     <p class="sub" data-i18n="heroSub">Nee paisal ekkadiki poyinayo chudu</p>
   </div>
 
-  <aside class="hero-card" aria-label="Safe to spend today">
+  <aside class="hero-card" aria-label="Daily average left">
     <div class="hc-top">
       <div>
-        <div class="lbl" data-i18n="safeLbl">Ivala karchu cheyyochu</div>
+        <div class="lbl" data-i18n="safeLbl">Daily average left</div>
         <div class="big">{{ safe_str }}</div>
         <p class="note" id="safeNote" data-kind="{{ note_kind }}" data-left="{{ left_str }}" data-days="{{ days_left }}" data-over-amt="{{ over_str }}">{{ note }}</p>
+        <div class="hc-pair">
+          <div class="hc-cell">
+            <span class="k" data-i18n="spentLbl">Spent this month</span>
+            <span class="v">{{ spent_str }}</span>
+          </div>
+          <div class="hc-cell">
+            <span class="k" data-i18n="savedLbl">Saved this month</span>
+            {% if has_income %}
+            <span class="v{% if saved_negative %} hc-neg{% endif %}">{{ saved_str }}</span>
+            {% else %}
+            <a class="v hc-ask" href="/expenses/income/add/" data-i18n="savedNone">Add income to see your savings</a>
+            {% endif %}
+          </div>
+        </div>
       </div>
       <div class="buddy">
         <div class="bubble" id="bubble">{{ buddy_line }}</div>
@@ -65,9 +79,23 @@
         </svg>
       </div>
     </div>
-    <div class="track"><span class="fill" style="width: {{ month_pct }}%"></span></div>
-    <div class="foot"><span>{{ spent_str }} <span data-i18n="spentWord">karchu ayyindi</span></span><span data-budget-foot data-amt="{{ budget_total_str }}">{{ budget_total_str }} budget lo</span></div>
+    <div class="track{% if over %} is-over{% endif %}"><span class="fill" style="width: {{ month_pct }}%"></span></div>
+    <div class="foot">
+      <span data-i18n-tpl="budgetUsed" data-p="{{ month_pct }}">{{ month_pct }}% of budget used</span>
+      <span>{% if over %}<b class="over-tag" data-i18n="overBudgetTag">Over budget</b> · {% endif %}<span data-budget-foot data-amt="{{ budget_total_str }}">{{ budget_total_str }} budget lo</span></span>
+    </div>
   </aside>
+</section>
+
+<section class="sec wrap" aria-label="Tips from your data">
+  <div class="panel">
+    <h3 data-i18n="insightsTitle">Tips from your data</h3>
+    <ul class="insights">
+      {% for t in tips %}
+      <li data-i18n-tpl="{{ t.key }}" data-amt="{{ t.vars.amt }}" data-n="{{ t.vars.n }}" data-name="{{ t.vars.name }}" data-p="{{ t.vars.p }}">{{ t.text }}</li>
+      {% endfor %}
+    </ul>
+  </div>
 </section>
 
 <section class="wrap stats" aria-label="Summary">

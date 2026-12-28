@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{% if period == "month" %}This month{% else %}This week{% endif %} — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2 data-i18n="viewsTitle">Weekly and monthly views</h2>
+    <span class="hint">{{ start|date:"j M" }} – {{ end|date:"j M Y" }}</span>
+  </div>
+
+  <div class="filters" role="tablist" aria-label="Period">
+    <a class="chip{% if period == 'week' %} on{% endif %}" href="/expenses/views/?period=week" data-i18n="viewsWeekly">This week</a>
+    <a class="chip{% if period == 'month' %} on{% endif %}" href="/expenses/views/?period=month" data-i18n="viewsMonthly">This month</a>
+  </div>
+
+  <div class="panel balance-panel">
+    <div class="b-cell">
+      <div class="lbl" data-i18n="tSpent">Spent</div>
+      <div class="val">{{ cur_total_str }}</div>
+    </div>
+    <div class="b-cell">
+      <div class="lbl" data-i18n="viewsPrev">Previous period</div>
+      <div class="val">{{ prev_total_str }}</div>
+    </div>
+    <div class="b-cell">
+      <div class="lbl" data-i18n="viewsChange">Change</div>
+      <div class="val {% if total_up %}bal-neg{% elif total_down %}bal-pos{% endif %}">
+        {% if has_prev %}{{ total_diff_str }}{% if total_pct is not None %} · {{ total_pct }}%{% endif %}{% else %}—{% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec wrap">
+  <div class="panel">
+    <h3 data-i18n="catSummary">Category summary</h3>
+    <div class="table-scroll">
+    <table class="cat-table views-table">
+      <thead>
+        <tr>
+          <th data-i18n="catColCategory">Category</th>
+          <th data-i18n="viewsNow">Now</th>
+          <th data-i18n="viewsBefore">Before</th>
+          <th data-i18n="viewsDiff">Difference</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.name }} <span class="hint">· {{ r.share }}%</span></td>
+          <td>{{ r.now_str }}</td>
+          <td>{{ r.before_str }}</td>
+          <td class="{% if r.up %}bal-neg{% elif r.down %}bal-pos{% endif %}">
+            {{ r.diff_str }}{% if r.pct is not None %} · {{ r.pct }}%{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" data-i18n="viewsEmpty">No expenses in this period</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if not has_prev %}
+    <p class="hint" style="margin-top:10px" data-i18n="viewsNoPrev">Nothing in the previous period</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="sec wrap">
+  <p class="hint">{{ prev_start|date:"j M" }} – {{ prev_end|date:"j M Y" }}</p>
+</section>
+
+{% endblock %}

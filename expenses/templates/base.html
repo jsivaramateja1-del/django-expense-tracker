@@ -120,6 +120,20 @@ a{color:inherit;text-decoration:none;}
 .hero-card .track{height:12px;border-radius:99px;background:var(--card);border:2px solid var(--ink);overflow:hidden;}
 .hero-card .fill{display:block;height:100%;background:var(--coral);border-right:2px solid var(--ink);width:0;transition:width .4s ease-out;}
 .hero-card .foot{display:flex;justify-content:space-between;font-size:.8rem;font-weight:600;margin-top:8px;}
+.hero-card .track.is-over{border-color:#b3261e;}
+.hero-card .track.is-over .fill{background:#b3261e;}
+.over-tag{background:#b3261e;color:#fff;border-radius:999px;padding:1px 8px;font-size:.74rem;font-weight:800;}
+.hc-pair{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 12px;}
+.hc-cell{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.hc-cell .k{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#3d3d1e;}
+.hc-cell .v{font-family:var(--font-display);font-weight:800;font-size:1.25rem;letter-spacing:-.02em;color:var(--ink);}
+.hc-cell .v.hc-neg{color:#b3261e;}
+.hc-cell .v.hc-ask{font-size:.82rem;font-family:inherit;font-weight:700;text-decoration:underline;color:#17170f;}
+.insights{margin:0;padding-left:5mm;font-size:.92rem;line-height:1.5;}
+.insights li{margin-bottom:6px;}
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.views-table{min-width:520px;}
+@media (max-width:420px){.views-table{min-width:440px;font-size:.86rem;}}
 .buddy{display:flex;flex-direction:column;align-items:flex-end;gap:6px;}
 .bubble{position:relative;background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:6px 10px;font-size:.78rem;font-weight:700;box-shadow:var(--shadow-sm);max-width:180px;text-align:right;color:var(--ink);}
 .bubble::after{content:"";position:absolute;right:20px;bottom:-8px;width:12px;height:12px;background:var(--card);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg);}
@@ -286,6 +300,15 @@ dialog.add-dialog::backdrop{background:rgba(23,23,15,.5);}
   .two{grid-template-columns:1fr;}
   .badge-grid{grid-template-columns:1fr;}
   .actions{gap:6px;}
+}
+
+@media (max-width:420px){
+  .hero{padding-left:12px;padding-right:12px;}
+  .hero-card{padding:16px 14px;}
+  .hc-top{flex-wrap:wrap;gap:10px;}
+  .hc-pair{gap:8px 16px;}
+  .hc-cell .v{font-size:1.05rem;}
+  .hc-cell .k{font-size:.62rem;letter-spacing:.06em;}
 }
 @media (max-width:480px){
   .avatar{display:none;}

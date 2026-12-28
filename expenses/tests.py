@@ -1131,7 +1131,7 @@ class I18nTextTests(TestCase):
         html = self.client.get("/accounts/login/").content.decode()
         self.assertEqual(html.count('id="i18n-data"'), 1)
         self.assertIn('"Tenglish"', html)
-        self.assertIn("Raasukunna mama!", html)
+        self.assertIn("Raasukunna, super!", html)
 
     def test_tenglish_pack_is_not_the_english_pack(self):
         from expenses.i18n import TEXT
@@ -1167,3 +1167,208 @@ class I18nTextTests(TestCase):
             GET = {"restored": "1"}
 
         self.assertEqual(_home_meme(Restored(), {}, 3), "undo")
+
+
+class ToneTests(TestCase):
+    """Polite Tenglish: no 'ra', no money teasing, memes still there with the switch."""
+
+    def test_no_ra_in_the_tenglish_pack(self):
+        from expenses.i18n import TEXT
+        import re
+        bad = []
+        for k, v in TEXT["te"].items():
+            if k in ("formErrors", "moods"):
+                continue
+            if isinstance(v, dict):
+                v = " ".join(str(x) for x in v.values())
+            for word in re.findall(r"[A-Za-z]+", str(v)):
+                if word.lower() == "ra":
+                    bad.append((k, v))
+        self.assertEqual(bad, [])
+
+    def test_no_ra_in_memes_or_moods(self):
+        from expenses.i18n import MEMES, TEXT
+        import re
+        for moment, lines in MEMES.items():
+            for line in lines:
+                self.assertNotIn(" ra ", " %s " % line.lower(), (moment, line))
+        for mood, lines in TEXT["te"]["moods"].items():
+            for line in lines:
+                self.assertNotIn(" ra ", " %s " % line.lower(), (mood, line))
+
+    def test_no_teasing_meme_lines_left(self):
+        from expenses.i18n import MEMES
+        banned = ["khatam", "nammala", "mama!", "climax", "Pailam mama"]
+        for moment, lines in MEMES.items():
+            for line in lines:
+                for word in banned:
+                    self.assertNotIn(word.lower(), line.lower(), (moment, line))
+
+    def test_memes_still_have_up_to_four_lines(self):
+        from expenses.i18n import MEMES
+        self.assertGreaterEqual(len(MEMES), 11)
+        for moment, lines in MEMES.items():
+            self.assertTrue(1 <= len(lines) <= 4, moment)
+
+
+class HomeCardTests(TestCase):
+    """Home card: Spent and Saved this month, daily average left, bar = spent / budget."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("carduser", password="CardPass@123")
+        self.client.force_login(self.user)
+        self.food, _ = Category.objects.get_or_create(name="Food", defaults={"icon": "🍔", "color": "#ff6b4a"})
+        Budget.objects.create(user=self.user, category=self.food, limit=Decimal("3000"))
+        today = timezone.localdate()
+        Expense.objects.create(user=self.user, amount=Decimal("500"), category="Food", date=today, note="x")
+
+    def test_shows_spent_and_saved_when_income_is_entered(self):
+        Income.objects.create(user=self.user, amount=Decimal("2000"), source="salary", date=timezone.localdate())
+        r = self.client.get("/expenses/")
+        self.assertTrue(r.context["has_income"])
+        self.assertEqual(r.context["saved_str"], "₹1,500.00")
+        self.assertEqual(r.context["spent_str"], "₹500.00")
+        self.assertContains(r, "Spent this month")
+        self.assertContains(r, "Saved this month")
+        self.assertContains(r, "₹1,500.00")
+
+    def test_asks_for_income_instead_of_negative_saving(self):
+        r = self.client.get("/expenses/")
+        self.assertFalse(r.context["has_income"])
+        self.assertEqual(r.context["saved_str"], "—")
+        self.assertContains(r, "Add income to see your savings")
+        self.assertContains(r, "/expenses/income/add/")
+        self.assertNotContains(r, "Saved this month</span>\n            <span class=\"v\">₹-")
+
+    def test_daily_average_left_is_budget_left_over_days_left(self):
+        r = self.client.get("/expenses/")
+        self.assertEqual(r.context["safe_str"], inr(Decimal("2500") / r.context["days_left"], 0))
+        self.assertContains(r, "Daily average left")
+        self.assertNotContains(r, "Safe to spend today")
+
+    def test_bar_fill_is_spent_over_budget(self):
+        r = self.client.get("/expenses/")
+        self.assertEqual(r.context["month_pct"], 17)   # 500 / 3000
+        self.assertFalse(r.context["over"])
+        self.assertNotContains(r, 'class="track is-over"')
+
+    def test_over_budget_has_a_clear_state(self):
+        Budget.objects.filter(user=self.user).update(limit=Decimal("100"))
+        r = self.client.get("/expenses/")
+        self.assertTrue(r.context["over"])
+        self.assertEqual(r.context["month_pct"], 100)
+        self.assertContains(r, 'class="track is-over"')
+        self.assertContains(r, "Over budget")
+
+
+class ViewsPageTests(TestCase):
+    """Weekly / monthly views with a category breakdown and the previous period."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("viewuser", password="ViewPass@123")
+        self.other = User.objects.create_user("viewother", password="ViewPass@123")
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+        Expense.objects.create(user=self.user, amount=Decimal("100"), category="Food", date=self.today)
+        Expense.objects.create(user=self.user, amount=Decimal("50"), category="Travel",
+                               date=self.today - timedelta(days=2))
+        Expense.objects.create(user=self.user, amount=Decimal("80"), category="Food",
+                               date=self.today - timedelta(days=10))
+        Expense.objects.create(user=self.other, amount=Decimal("9999"), category="Food", date=self.today)
+
+    def test_week_view_compares_with_the_previous_week(self):
+        r = self.client.get("/expenses/views/?period=week")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["period"], "week")
+        self.assertEqual(r.context["cur_total_str"], "₹150.00")
+        self.assertEqual(r.context["prev_total_str"], "₹80.00")
+        names = [x["name"] for x in r.context["rows"]]
+        self.assertEqual(names, ["Food", "Travel"])
+        food = [x for x in r.context["rows"] if x["name"] == "Food"][0]
+        self.assertEqual(food["now_str"], "₹100.00")
+        self.assertEqual(food["before_str"], "₹80.00")
+        self.assertTrue(food["up"])
+
+    def test_month_view_uses_the_month_window(self):
+        r = self.client.get("/expenses/views/?period=month")
+        self.assertEqual(r.context["period"], "month")
+        self.assertEqual(r.context["start"], self.today.replace(day=1))
+
+    def test_other_users_expenses_are_not_counted(self):
+        r = self.client.get("/expenses/views/?period=week")
+        self.assertNotIn("₹9,999.00", r.content.decode())
+
+    def test_views_page_needs_login(self):
+        self.client.logout()
+        r = self.client.get("/expenses/views/")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/accounts/login/", r["Location"])
+
+    def test_views_link_is_in_the_menu(self):
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn('href="/expenses/views/"', html)
+
+
+class InsightsTests(TestCase):
+    """Up to three rule-based tips from the user's own numbers."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("tipuser", password="TipPass@123")
+        self.client.force_login(self.user)
+        self.food, _ = Category.objects.get_or_create(name="Food", defaults={"icon": "🍔", "color": "#ff6b4a"})
+
+    def test_at_most_three_tips(self):
+        Budget.objects.create(user=self.user, category=self.food, limit=Decimal("100"))
+        Expense.objects.create(user=self.user, amount=Decimal("500"), category="Food", date=timezone.localdate())
+        r = self.client.get("/expenses/")
+        self.assertLessEqual(len(r.context["tips"]), 3)
+        self.assertGreaterEqual(len(r.context["tips"]), 1)
+
+    def test_no_budget_tip_asks_for_a_budget(self):
+        r = self.client.get("/expenses/")
+        keys = [t["key"] for t in r.context["tips"]]
+        self.assertIn("tipNoBudget", keys)
+
+    def test_over_budget_tip(self):
+        Budget.objects.create(user=self.user, category=self.food, limit=Decimal("100"))
+        Expense.objects.create(user=self.user, amount=Decimal("500"), category="Food", date=timezone.localdate())
+        r = self.client.get("/expenses/")
+        keys = [t["key"] for t in r.context["tips"]]
+        self.assertIn("tipOverBudget", keys)
+
+    def test_tips_use_only_the_users_own_data(self):
+        other = User.objects.create_user("tipother", password="TipPass@123")
+        Budget.objects.create(user=other, category=self.food, limit=Decimal("999999"))
+        Expense.objects.create(user=other, amount=Decimal("888888"), category="Food", date=timezone.localdate())
+        r = self.client.get("/expenses/")
+        blob = " ".join(t["text"] for t in r.context["tips"])
+        self.assertNotIn("888888", blob)
+        self.assertNotIn("8,88,888", blob)
+
+    def test_no_external_service_in_the_insights_code(self):
+        import inspect
+        from expenses import views
+        src = inspect.getsource(views._insights)
+        for word in ("requests", "urllib", "httpx", "openai", "http://", "https://"):
+            self.assertNotIn(word, src)
+
+
+class PrivacyPageTests(TestCase):
+    def test_privacy_page_is_public_and_states_the_facts(self):
+        r = self.client.get("/expenses/privacy/")
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn("What is stored", html)
+        self.assertIn("Who can see it", html)
+        self.assertIn("Django admin lists every user", html)
+        self.assertIn("How to get it deleted", html)
+        self.assertIn("no delete-my-account button yet", html)
+        self.assertIn("No analytics", html)
+        self.assertIn("No external AI service", html)
+        self.assertIn("no encryption at rest", html)
+
+    def test_privacy_link_is_in_the_menu(self):
+        user = User.objects.create_user("privuser", password="PrivPass@123")
+        self.client.force_login(user)
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn('href="/expenses/privacy/"', html)

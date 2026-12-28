@@ -286,7 +286,18 @@ def expense_list(request):
                    .order_by("-total"))
 
     ctx = _summary(request.user)
+    today = timezone.localdate()
+    month_income = (Income.objects.filter(user=request.user, date__year=today.year,
+                                          date__month=today.month)
+                    .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
+    saved = month_income - ctx["spent"]
     ctx.update({
+        "month_income_str": inr(month_income),
+        "has_income": month_income > 0,
+        "saved_str": inr(saved) if month_income > 0 else "—",
+        "saved_negative": month_income > 0 and saved < 0,
+        "budget_used_pct": ctx["month_pct"],
+        "tips": _insights(request.user),
         "total_str": inr(expense_total),
         "by_category": by_category,
         "income_total_str": inr(income_total),
@@ -309,6 +320,131 @@ def expense_list(request):
         "meme": _home_meme(request, ctx, mine.count()),
     })
     return render(request, "expenses/expense_list.html", ctx)
+
+
+def _insights(user, limit=3):
+    """Up to three plain-rule tips from the user's own numbers. No external service."""
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    month = with_my_share(Expense.objects.filter(user=user, date__gte=month_start, date__lte=today))
+    spent = month.aggregate(t=Sum("my_share"))["t"] or Decimal("0")
+    budgets = _user_budgets(user)
+    total_budget = sum((b.limit for b in budgets), Decimal("0"))
+    days_left = calendar.monthrange(today.year, today.month)[1] - today.day + 1
+
+    tips = []
+    if total_budget > 0:
+        if spent > total_budget:
+            over = spent - total_budget
+            tips.append({"key": "tipOverBudget", "vars": {"amt": inr(over), "n": days_left},
+                         "text": "Over budget by %s — %d days left this month." % (inr(over), days_left)})
+        else:
+            tips.append({"key": "tipLeftPerDay", "vars": {"amt": inr(total_budget - spent), "n": days_left},
+                         "text": "Budget left %s for %d days." % (inr(total_budget - spent), days_left)})
+    else:
+        tips.append({"key": "tipNoBudget", "vars": {},
+                     "text": "Set a budget to see your daily average left."})
+
+    by_cat = _month_spend_by_category(month)
+    if spent > 0 and by_cat:
+        entry = max(by_cat.values(), key=lambda e: e["amount"])
+        pct = int(round(float(entry["amount"]) / float(spent) * 100))
+        tips.append({"key": "tipTopCategory",
+                     "vars": {"name": entry["name"], "p": pct, "amt": inr(entry["amount"])},
+                     "text": "%s is %d%% of this month's spending (%s)." % (entry["name"], pct, inr(entry["amount"]))})
+
+    prev_start = (month_start - timedelta(days=1)).replace(day=1)
+    prev = with_my_share(Expense.objects.filter(user=user, date__gte=prev_start, date__lt=month_start))
+    prev_spent = prev.aggregate(t=Sum("my_share"))["t"] or Decimal("0")
+    if prev_spent > 0 and spent != prev_spent:
+        diff = spent - prev_spent
+        if diff > 0:
+            tips.append({"key": "tipMoreThanLast", "vars": {"amt": inr(diff)},
+                         "text": "You spent %s more than last month." % inr(diff)})
+        else:
+            tips.append({"key": "tipLessThanLast", "vars": {"amt": inr(-diff)},
+                         "text": "You spent %s less than last month." % inr(-diff)})
+
+    if spent > 0 and not Expense.objects.filter(user=user, date__gte=today - timedelta(days=6)).exists():
+        tips.append({"key": "tipNoExpenses", "vars": {},
+                     "text": "No expenses logged in the last 7 days."})
+
+    streak = _streak(user)
+    if streak >= 3:
+        tips.append({"key": "tipStreak", "vars": {"n": streak}, "text": "%d days in a row — nice." % streak})
+
+    return tips[:limit]
+
+
+def _period_window(period, today):
+    """(start, end, prev_start, prev_end) — the previous window is the same length just before."""
+    start = today.replace(day=1) if period == "month" else today - timedelta(days=6)
+    days = (today - start).days + 1
+    prev_end = start - timedelta(days=1)
+    prev_start = prev_end - timedelta(days=days - 1)
+    return start, today, prev_start, prev_end
+
+
+@login_required
+def views_page(request):
+    """Weekly / monthly view with a category breakdown and a comparison with the previous period."""
+    period = "month" if request.GET.get("period") == "month" else "week"
+    today = timezone.localdate()
+    start, end, prev_start, prev_end = _period_window(period, today)
+
+    cur = with_my_share(Expense.objects.filter(user=request.user, date__gte=start, date__lte=end))
+    prev = with_my_share(Expense.objects.filter(user=request.user, date__gte=prev_start, date__lte=prev_end))
+    cur_total = cur.aggregate(t=Sum("my_share"))["t"] or Decimal("0")
+    prev_total = prev.aggregate(t=Sum("my_share"))["t"] or Decimal("0")
+
+    cur_by = {}
+    for row in cur.values("category").annotate(t=Sum("my_share"), n=Count("id")):
+        cur_by[row["category"]] = row
+    prev_by = {row["category"]: row["t"] for row in prev.values("category").annotate(t=Sum("my_share"))}
+
+    rows = []
+    for name in sorted(set(cur_by) | set(prev_by),
+                       key=lambda n: -(cur_by.get(n, {}).get("t") or Decimal("0"))):
+        now = cur_by.get(name, {}).get("t") or Decimal("0")
+        before = prev_by.get(name) or Decimal("0")
+        diff = now - before
+        pct = int(round(float(diff) / float(before) * 100)) if before > 0 else None
+        rows.append({
+            "name": name,
+            "now_str": inr(now),
+            "before_str": inr(before),
+            "diff_str": ("+" if diff > 0 else ("-" if diff < 0 else "")) + inr(abs(diff)),
+            "up": diff > 0,
+            "down": diff < 0,
+            "same": diff == 0,
+            "pct": pct,
+            "n": cur_by.get(name, {}).get("n", 0),
+            "share": int(round(float(now) / float(cur_total) * 100)) if cur_total > 0 else 0,
+        })
+
+    total_diff = cur_total - prev_total
+    return render(request, "expenses/views.html", {
+        "period": period,
+        "start": start,
+        "end": end,
+        "prev_start": prev_start,
+        "prev_end": prev_end,
+        "cur_total_str": inr(cur_total),
+        "prev_total_str": inr(prev_total),
+        "has_prev": prev_total > 0,
+        "total_diff_str": ("+" if total_diff > 0 else ("-" if total_diff < 0 else "")) + inr(abs(total_diff)),
+        "total_up": total_diff > 0,
+        "total_down": total_diff < 0,
+        "total_same": total_diff == 0,
+        "total_pct": int(round(float(total_diff) / float(prev_total) * 100)) if prev_total > 0 else None,
+        "rows": rows,
+        "has_rows": bool(rows),
+    })
+
+
+def privacy_page(request):
+    """What the app stores, who can see it, how to ask for deletion."""
+    return render(request, "expenses/privacy.html")
 
 
 @login_required

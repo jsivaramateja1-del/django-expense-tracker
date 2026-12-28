@@ -142,6 +142,7 @@ html[data-theme="dark"] .pe-pw > button:hover{background:rgba(238,243,225,.14);}
     <a class="pe-row{% if p == '/expenses/budgets/' %} on{% endif %}" href="/expenses/budgets/" data-i18n="navBudgets">Budgets</a>
     <a class="pe-row{% if p == '/expenses/budgets/add/' %} on{% endif %}" href="/expenses/budgets/add/" data-i18n="navAddBudget">Add budget</a>
     <a class="pe-row{% if '/expenses/report/' in p and 'export' not in p %} on{% endif %}" href="/expenses/report/" data-i18n="navReport">Report</a>
+    <a class="pe-row{% if '/expenses/views/' in p %} on{% endif %}" href="/expenses/views/" data-i18n="navViews">Views</a>
     {% if perms.expenses.can_export_report %}
     <a class="pe-row{% if '/expenses/report/export/' in p %} on{% endif %}" href="/expenses/report/export/" data-i18n="navExport">Export CSV</a>
     {% endif %}
@@ -149,6 +150,7 @@ html[data-theme="dark"] .pe-pw > button:hover{background:rgba(238,243,225,.14);}
     <p class="pe-grp" data-i18n="grpAccount">Account</p>
     {% if user.is_authenticated %}
       <p class="pe-hint">{{ user.username }}</p>
+      <a class="pe-row{% if '/expenses/privacy/' in p %} on{% endif %}" href="/expenses/privacy/" data-i18n="navPrivacy">Privacy</a>
       <a class="pe-row{% if '/accounts/password' in p %} on{% endif %}" href="{% url 'password_change' %}" data-i18n="navPassword">Password</a>
       {% if show_lang %}
       <button type="button" class="pe-row" id="langBtn" aria-label="Change language">English</button>
