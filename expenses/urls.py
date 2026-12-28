@@ -22,6 +22,4 @@ urlpatterns = [
     path("<int:pk>/edit/", views.expense_edit),
     path("<int:pk>/delete/", views.expense_delete),
     path("category/<str:name>/", views.expense_category),
-    path("class/", views.ExpenseListView.as_view()),
-    path("class/<int:pk>/", views.ExpenseDetailView.as_view()),
 ]

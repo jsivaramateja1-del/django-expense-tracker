@@ -4,14 +4,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required, permission_required
-from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count, Max, Sum
 from django.http import HttpResponse, JsonResponse
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views import View
 
 from .forms import BudgetForm, ExpenseForm, IncomeForm, SplitBillForm
 from .models import Budget, Expense, Income
@@ -518,12 +516,3 @@ def api_report(request):
         "by_category": by_category,
     })
 
-
-class ExpenseListView(LoginRequiredMixin, View):
-    def get(self, request):
-        return HttpResponse("My Expenses Page (class view)")
-
-
-class ExpenseDetailView(LoginRequiredMixin, View):
-    def get(self, request, pk):
-        return HttpResponse(f"Expense number {pk} details (class view)")
