@@ -25,6 +25,7 @@ A student expense tracker built with Django 6.1 (following the Eknal 30 Days Dja
 | `/expenses/income/` | Income list |
 | `/expenses/income/<pk>/` | One income |
 | `/expenses/budgets/` | Budgets with category icon + limit |
+| `/expenses/friends/` | Friends: list, add, edit, delete (warns about shares) |
 | `/expenses/category/<name>/` | Category page |
 
 ## Environment variables
@@ -104,3 +105,16 @@ python manage.py seed
 
 `seed` refuses to run when DEBUG is off. It takes the sample user's password from
 `DJANGO_SEED_PASSWORD`; if that is empty it generates one and prints it once.
+
+## Navigation
+
+The header has the ₹ logo + "Paisal Eda?" at every width and a ☰ **Menu** button that opens a side
+drawer with every page, grouped:
+
+- **Expenses** — Home, Add expense, Split a bill, Friends
+- **Money** — Income, Add income, Budgets, Add budget, Report, Export CSV (only with the permission)
+- **Account** — Password, language, theme, Admin (staff only), Logout
+
+On desktop the main links (Home, Income, Report) also sit in the header. On phones the bottom nav
+shows Home, Income, Add, Report. The drawer closes with ✕, Escape or an outside tap; focus stays
+inside it while open and returns to the Menu button on close.

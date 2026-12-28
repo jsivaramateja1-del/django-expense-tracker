@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from .forms import BudgetForm, ExpenseForm, IncomeForm, SplitBillForm
+from .forms import BudgetForm, ExpenseForm, FriendForm, IncomeForm, SplitBillForm
 from .models import Budget, Expense, Friend, Income, Share
 from .services import split_expense, with_my_share
 
@@ -615,7 +615,78 @@ def split_bill(request):
             return redirect(f"/expenses/{expense.pk}/")
     else:
         form = SplitBillForm(user=request.user)
-    return render(request, "expenses/split_form.html", {"form": form, "title": "Split a bill"})
+    return render(request, "expenses/split_form.html", {
+        "form": form,
+        "title": "Split a bill",
+        "has_friends": Friend.objects.filter(user=request.user).exists(),
+    })
+
+
+@login_required
+def friends_list(request):
+    """My friends, with how much of my money is riding on each one."""
+    rows = []
+    for f in (Friend.objects.filter(user=request.user)
+              .annotate(n=Count("share"), total=Sum("share__amount"))
+              .order_by("name")):
+        rows.append({
+            "pk": f.pk,
+            "name": f.name,
+            "phone": f.phone,
+            "share_count": f.n,
+            "share_total_str": inr(f.total or Decimal("0")),
+        })
+    return render(request, "expenses/friends.html", {"friends": rows, "count": len(rows)})
+
+
+@login_required
+def friend_create(request):
+    if request.method == "POST":
+        form = FriendForm(request.POST)
+        if form.is_valid():
+            friend = form.save(commit=False)
+            friend.user = request.user
+            friend.save()
+            return redirect("/expenses/friends/")
+    else:
+        form = FriendForm()
+    return render(request, "expenses/friend_form.html", {"form": form, "title": "Add friend"})
+
+
+@login_required
+def friend_edit(request, pk):
+    friend = get_object_or_404(Friend, pk=pk, user=request.user)
+    if request.method == "POST":
+        form = FriendForm(request.POST, instance=friend)
+        if form.is_valid():
+            form.save()
+            return redirect("/expenses/friends/")
+    else:
+        form = FriendForm(instance=friend)
+    return render(request, "expenses/friend_form.html", {
+        "form": form, "title": "Edit friend", "friend": friend,
+    })
+
+
+@login_required
+def friend_delete(request, pk):
+    """Confirm on GET, delete on POST. Warns when the friend has shares."""
+    friend = get_object_or_404(Friend, pk=pk, user=request.user)
+    shares = list(friend.share_set.select_related("expense").all())
+    share_total = sum((s.amount for s in shares), Decimal("0"))
+    if request.method == "POST":
+        friend.delete()
+        return redirect("/expenses/friends/")
+    return render(request, "expenses/friend_confirm_delete.html", {
+        "friend": friend,
+        "share_count": len(shares),
+        "share_total_str": inr(share_total),
+        "shares": [
+            {"expense_pk": s.expense_id, "amount_str": inr(s.amount),
+             "category": s.expense.category, "date": s.expense.date}
+            for s in shares
+        ],
+    })
 
 
 # ---------------- Day 20: API (DRF) ----------------

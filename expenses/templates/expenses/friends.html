@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Friends — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2>Friends</h2>
+    <span class="hint">{{ count }} friends</span>
+    <a class="btn btn-ink" href="/expenses/friends/add/">+ Add friend</a>
+  </div>
+
+  <div class="exp-list">
+    {% for f in friends %}
+    <div class="exp-item">
+      <span class="exp-emo" style="background:var(--sky)">👥</span>
+      <div class="exp-main">
+        <div class="exp-note">{{ f.name }}</div>
+        <div class="exp-meta">
+          {% if f.phone %}{{ f.phone }} · {% endif %}
+          {% if f.share_count %}{{ f.share_count }} share{{ f.share_count|pluralize }} · {{ f.share_total_str }}{% else %}no shares yet{% endif %}
+        </div>
+      </div>
+      <a class="btn" href="/expenses/friends/{{ f.pk }}/edit/">Edit</a>
+      <a class="btn btn-danger" href="/expenses/friends/{{ f.pk }}/delete/">Delete</a>
+    </div>
+    {% empty %}
+    <div class="empty">Inka friends ledu — add cheyyi, tarvata bill split cheyyochu</div>
+    {% endfor %}
+  </div>
+</section>
+
+{% endblock %}

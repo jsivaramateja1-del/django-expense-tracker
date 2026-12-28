@@ -7,6 +7,14 @@
     <h2>{{ title }}</h2>
   </div>
 
+  {% if not has_friends %}
+  <div class="panel" style="max-width:560px;margin-bottom:16px">
+    <p style="margin:0">No friends yet — a bill needs at least one friend to split.</p>
+    <p style="margin:10px 0 0"><a class="btn btn-ink" href="/expenses/friends/add/">+ Add friend</a>
+       <a class="btn" href="/expenses/friends/">All friends</a></p>
+  </div>
+  {% endif %}
+
   <div class="panel auth-card" style="max-width:560px">
     <form method="post">
       {% csrf_token %}

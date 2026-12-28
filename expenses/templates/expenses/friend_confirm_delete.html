@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ friend.name }} — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2>Delete {{ friend.name }}?</h2>
+  </div>
+
+  <div class="panel" style="max-width:560px">
+    <div class="exp-item" style="box-shadow:none;border:0;padding:0;background:transparent">
+      <span class="exp-emo" style="background:var(--sky)">👥</span>
+      <div class="exp-main">
+        <div class="exp-note">{{ friend.name }}</div>
+        <div class="exp-meta">{% if friend.phone %}{{ friend.phone }}{% else %}no phone{% endif %}</div>
+      </div>
+    </div>
+
+    {% if share_count %}
+    <div class="panel" style="margin-top:16px;border-color:var(--danger)">
+      <h3 style="margin:0 0 6px">⚠ This friend has {{ share_count }} share{{ share_count|pluralize }} ({{ share_total_str }})</h3>
+      <p style="margin:0 0 8px">Deleting removes those shares too. The expenses stay, but their split amounts go away.</p>
+      {% for s in shares %}
+      <div class="t" style="display:flex;justify-content:space-between;gap:10px;padding:3px 0">
+        <span>{{ s.category }} · {{ s.date|date:"j M Y" }} · #{{ s.expense_pk }}</span>
+        <span class="mono">{{ s.amount_str }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p style="margin-top:14px">This friend has no shares.</p>
+    {% endif %}
+
+    <p style="margin-top:14px">This cannot be undone.</p>
+
+    <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      {% csrf_token %}
+      <button class="btn btn-danger" type="submit">Yes, delete</button>
+      <a class="btn" href="/expenses/friends/">Cancel</a>
+    </form>
+  </div>
+</section>
+
+{% endblock %}

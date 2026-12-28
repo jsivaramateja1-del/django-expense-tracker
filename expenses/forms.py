@@ -100,3 +100,21 @@ class SplitBillForm(forms.Form):
         if d > timezone.localdate():
             raise forms.ValidationError("Future date ki split pettalem")
         return d
+
+
+class FriendForm(forms.ModelForm):
+    """Add or edit one of my friends."""
+
+    class Meta:
+        model = Friend
+        fields = ["name", "phone"]
+        widgets = {
+            "name": forms.TextInput(attrs={"placeholder": "Friend's name", "maxlength": 50}),
+            "phone": forms.TextInput(attrs={"placeholder": "Phone (optional)", "maxlength": 15}),
+        }
+
+    def clean_name(self):
+        name = (self.cleaned_data.get("name") or "").strip()
+        if not name:
+            raise forms.ValidationError("Name kavali")
+        return name

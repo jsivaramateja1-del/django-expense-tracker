@@ -742,3 +742,149 @@ class DeleteScriptPlacementTests(TestCase):
         self.assertNotIn("<script", title)
         self.assertIn("data-delete-url", html)
         self.assertIn("undo-delete", html)
+
+
+class FriendsPageTests(TestCase):
+    """Friends: list, add, edit, delete — and only my own friends."""
+
+    def setUp(self):
+        self.me = User.objects.create_user("friendme", password="FriendPass@123")
+        self.other = User.objects.create_user("friendother", password="OtherPass@123")
+        self.mine = Friend.objects.create(user=self.me, name="Ravi", phone="9999999999")
+        self.theirs = Friend.objects.create(user=self.other, name="Sita")
+        self.client.force_login(self.me)
+
+    def test_list_shows_only_my_friends(self):
+        response = self.client.get("/expenses/friends/")
+        self.assertEqual(response.status_code, 200)
+        names = [f["name"] for f in response.context["friends"]]
+        self.assertEqual(names, ["Ravi"])
+        self.assertNotContains(response, "Sita")
+
+    def test_add_friend(self):
+        response = self.client.post("/expenses/friends/add/", {"name": "Kiran", "phone": "12345"})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Friend.objects.filter(user=self.me, name="Kiran").exists())
+
+    def test_edit_my_friend(self):
+        self.client.post("/expenses/friends/%d/edit/" % self.mine.pk, {"name": "Ravi Kumar", "phone": ""})
+        self.mine.refresh_from_db()
+        self.assertEqual(self.mine.name, "Ravi Kumar")
+
+    def test_cannot_open_another_users_friend(self):
+        for url in ("/expenses/friends/%d/edit/" % self.theirs.pk,
+                    "/expenses/friends/%d/delete/" % self.theirs.pk):
+            self.assertEqual(self.client.get(url).status_code, 404, url)
+        self.client.post("/expenses/friends/%d/delete/" % self.theirs.pk)
+        self.assertTrue(Friend.objects.filter(pk=self.theirs.pk).exists())
+
+    def test_delete_confirm_warns_about_shares(self):
+        Expense.objects.create(user=self.me, amount=Decimal("90"), category="Food",
+                               date=timezone.localdate(), note="dinner")
+        expense = Expense.objects.filter(user=self.me).first()
+        Share.objects.create(expense=expense, friend=self.mine, amount=Decimal("30"))
+        response = self.client.get("/expenses/friends/%d/delete/" % self.mine.pk)
+        self.assertEqual(response.context["share_count"], 1)
+        self.assertContains(response, "has 1 share")
+        self.assertContains(response, "₹30.00")
+
+    def test_delete_friend_removes_their_shares_but_keeps_the_expense(self):
+        expense = Expense.objects.create(user=self.me, amount=Decimal("90"), category="Food",
+                                         date=timezone.localdate(), note="dinner")
+        Share.objects.create(expense=expense, friend=self.mine, amount=Decimal("30"))
+        response = self.client.post("/expenses/friends/%d/delete/" % self.mine.pk)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Friend.objects.filter(pk=self.mine.pk).exists())
+        self.assertTrue(Expense.objects.filter(pk=expense.pk).exists())
+        self.assertEqual(Share.objects.filter(expense=expense).count(), 0)
+
+    def test_friends_page_needs_login(self):
+        self.client.logout()
+        response = self.client.get("/expenses/friends/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response["Location"])
+
+
+class SplitAddFriendLinkTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("splitlink", password="SplitPass@123")
+        self.client.force_login(self.user)
+
+    def test_split_page_points_to_add_friend_when_there_are_none(self):
+        response = self.client.get("/expenses/split/")
+        self.assertFalse(response.context["has_friends"])
+        self.assertContains(response, "/expenses/friends/add/")
+        self.assertContains(response, "Add friend")
+
+    def test_split_page_hides_the_prompt_when_a_friend_exists(self):
+        Friend.objects.create(user=self.user, name="Ravi")
+        response = self.client.get("/expenses/split/")
+        self.assertTrue(response.context["has_friends"])
+        self.assertNotContains(response, "No friends yet")
+
+
+class NavigationTests(TestCase):
+    """The ☰ Menu drawer, the current-page highlight and the mobile bottom nav."""
+
+    def setUp(self):
+        from expenses.services import grant_owner_permissions
+        self.user = User.objects.create_user("navuser", password="NavPass@123")
+        grant_owner_permissions(self.user)
+        self.user = User.objects.get(pk=self.user.pk)
+        self.client.force_login(self.user)
+
+    def test_header_has_the_menu_button_and_drawer_groups(self):
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn('id="peMenuBtn"', html)
+        self.assertIn('aria-controls="peDrawer"', html)
+        self.assertIn('id="peDrawer"', html)
+        for label in ("Expenses", "Money", "Account"):
+            self.assertIn(label, html)
+        for href in ("/expenses/", "/expenses/add/", "/expenses/split/", "/expenses/friends/",
+                     "/expenses/income/", "/expenses/income/add/", "/expenses/budgets/",
+                     "/expenses/budgets/add/", "/expenses/report/"):
+            self.assertIn('href="%s"' % href, html)
+
+    def test_export_csv_link_only_with_the_permission(self):
+        self.assertNotIn("/expenses/report/export/", self.client.get("/expenses/").content.decode())
+        from django.contrib.auth.models import Permission
+        self.user.user_permissions.add(Permission.objects.get(codename="can_export_report"))
+        user = User.objects.get(pk=self.user.pk)
+        self.client.force_login(user)
+        self.assertIn("/expenses/report/export/", self.client.get("/expenses/").content.decode())
+
+    def test_admin_link_only_for_staff(self):
+        self.assertNotIn('href="/admin/"', self.client.get("/expenses/").content.decode())
+        self.user.is_staff = True
+        self.user.save()
+        self.client.force_login(User.objects.get(pk=self.user.pk))
+        self.assertIn('href="/admin/"', self.client.get("/expenses/").content.decode())
+
+    def test_current_page_is_highlighted(self):
+        html = self.client.get("/expenses/friends/").content.decode()
+        self.assertIn('class="pe-row on" href="/expenses/friends/"', html)
+        html = self.client.get("/expenses/income/").content.decode()
+        self.assertIn('class="pe-row on" href="/expenses/income/"', html)
+        html = self.client.get("/expenses/report/").content.decode()
+        self.assertIn('class="pe-link on" href="/expenses/report/"', html)
+
+    def test_bottom_nav_is_home_income_add_report(self):
+        html = self.client.get("/expenses/").content.decode()
+        start = html.index('<nav class="pe-bottom"')
+        bottom = html[start:html.index("</nav>", start)]
+        self.assertIn(">Home<", bottom)
+        self.assertIn(">Income<", bottom)
+        self.assertIn(">Add<", bottom)
+        self.assertIn(">Report<", bottom)
+
+    def test_brand_name_is_in_the_header_at_every_width(self):
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn('<span class="pe-bn">Paisal Eda?', html)
+        # the old rule that hid the name on phones is gone
+        self.assertNotIn(".pe-bn{display:none;}", html)
+
+    def test_drawer_has_close_button_and_escape_handling(self):
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn('id="peDrawerClose"', html)
+        self.assertIn('aria-modal="true"', html)
+        self.assertIn('e.key === "Escape"', html)
