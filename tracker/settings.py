@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -159,6 +160,13 @@ STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'},
 }
+
+# The manifest storage needs staticfiles/staticfiles.json (made by collectstatic).
+# A fresh clone has not run collectstatic yet, so the tests use the plain storage.
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    STORAGES['staticfiles'] = {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'
+    }
 
 
 # Cache — the rate limiter counts here.
