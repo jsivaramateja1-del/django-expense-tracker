@@ -5,6 +5,7 @@
 <section class="sec wrap" style="padding-top:56px">
   <div class="sec-head">
     <h2>{{ title }}</h2>
+    {% if budget %}<span class="hint">#{{ budget.pk }}</span>{% endif %}
   </div>
 
   <div class="panel auth-card" style="max-width:560px">

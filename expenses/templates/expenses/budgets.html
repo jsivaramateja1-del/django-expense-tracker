@@ -18,9 +18,11 @@
         <div class="exp-meta">{{ b.user }}</div>
       </div>
       <span class="exp-amt" style="color:var(--teal)">{{ b.limit }}</span>
+      <a class="btn" href="/expenses/budgets/{{ b.pk }}/edit/">Edit</a>
+      <a class="btn btn-danger" href="/expenses/budgets/{{ b.pk }}/delete/">Delete</a>
     </div>
     {% empty %}
-    <div class="empty">No budgets yet — add one in admin.</div>
+    <div class="empty">No budgets yet — add one with “+ Add budget”.</div>
     {% endfor %}
   </div>
 </section>

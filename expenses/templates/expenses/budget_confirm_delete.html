@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ name }} budget — Paisal Eda?{% endblock %}
+{% block content %}
+
+<section class="sec wrap" style="padding-top:56px">
+  <div class="sec-head">
+    <h2>Delete the {{ name }} budget?</h2>
+  </div>
+
+  <div class="panel" style="max-width:560px">
+    <div class="exp-item" style="box-shadow:none;border:0;padding:0;background:transparent">
+      <span class="exp-emo" style="background:{{ color }}">{{ icon }}</span>
+      <div class="exp-main">
+        <div class="exp-note">{{ name }}</div>
+        <div class="exp-meta">Monthly limit</div>
+      </div>
+      <span class="exp-amt" style="color:var(--teal)">{{ limit_str }}</span>
+    </div>
+
+    <p style="margin-top:14px">Your expenses stay — only the budget limit for this category goes.</p>
+
+    <form method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      {% csrf_token %}
+      <button class="btn btn-danger" type="submit">Yes, delete</button>
+      <a class="btn" href="/expenses/budgets/">Cancel</a>
+    </form>
+  </div>
+</section>
+
+{% endblock %}

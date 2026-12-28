@@ -602,6 +602,40 @@ def budget_create(request):
 
 
 @login_required
+def budget_edit(request, pk):
+    """Edit one of my own budgets. A duplicate category is still blocked by the form."""
+    budget = get_object_or_404(Budget, pk=pk, user=request.user)
+    if request.method == "POST":
+        form = BudgetForm(request.POST, user=request.user, instance=budget)
+        if form.is_valid():
+            form.save()
+            return redirect("/expenses/budgets/")
+    else:
+        form = BudgetForm(user=request.user, instance=budget)
+    return render(request, "expenses/budget_form.html", {
+        "form": form,
+        "title": "Edit budget",
+        "budget": budget,
+    })
+
+
+@login_required
+def budget_delete(request, pk):
+    """Confirm on GET, delete only on POST — my own budget only."""
+    budget = get_object_or_404(Budget, pk=pk, user=request.user)
+    if request.method == "POST":
+        budget.delete()
+        return redirect("/expenses/budgets/")
+    return render(request, "expenses/budget_confirm_delete.html", {
+        "budget": budget,
+        "name": budget.category.name,
+        "icon": budget.category.icon,
+        "color": budget.category.color,
+        "limit_str": inr(budget.limit),
+    })
+
+
+@login_required
 def split_bill(request):
     """Day 19 Level 3 — split a bill between friends (Day 14 split_expense)."""
     if request.method == "POST":

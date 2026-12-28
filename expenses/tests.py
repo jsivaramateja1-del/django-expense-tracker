@@ -943,3 +943,127 @@ class HeaderThemeToggleTests(TestCase):
     def test_icon_button_is_at_least_40px(self):
         html = self._header("/expenses/")
         self.assertIn(".pe-icon{width:40px;height:40px;min-width:40px;min-height:40px;", html)
+
+
+class BudgetEditDeleteTests(TestCase):
+    """Users can edit and delete their own budgets; another user gets 404."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("buduser", password="BudPass@123")
+        self.other = User.objects.create_user("budother", password="BudPass@123")
+        self.food, _ = Category.objects.get_or_create(
+            name="Food", defaults={"icon": "🍔", "color": "#ff6b4a"})
+        self.travel, _ = Category.objects.get_or_create(
+            name="Travel", defaults={"icon": "✈️", "color": "#7ec8ff"})
+        self.budget = Budget.objects.create(user=self.user, category=self.food, limit=Decimal("500"))
+        self.client.force_login(self.user)
+
+    def test_budgets_page_has_edit_and_delete_links(self):
+        html = self.client.get("/expenses/budgets/").content.decode()
+        self.assertIn("/expenses/budgets/%d/edit/" % self.budget.pk, html)
+        self.assertIn("/expenses/budgets/%d/delete/" % self.budget.pk, html)
+
+    def test_edit_changes_the_limit(self):
+        response = self.client.post("/expenses/budgets/%d/edit/" % self.budget.pk,
+                                    {"category": self.food.pk, "limit": "750"})
+        self.assertEqual(response.status_code, 302)
+        self.budget.refresh_from_db()
+        self.assertEqual(self.budget.limit, Decimal("750"))
+
+    def test_edit_keeps_one_budget_per_category(self):
+        Budget.objects.create(user=self.user, category=self.travel, limit=Decimal("200"))
+        response = self.client.post("/expenses/budgets/%d/edit/" % self.budget.pk,
+                                    {"category": self.travel.pk, "limit": "750"})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ee category ki budget already undi")
+        self.budget.refresh_from_db()
+        self.assertEqual(self.budget.category, self.food)
+
+    def test_edit_another_users_budget_is_404(self):
+        theirs = Budget.objects.create(user=self.other, category=self.food, limit=Decimal("100"))
+        self.assertEqual(self.client.get("/expenses/budgets/%d/edit/" % theirs.pk).status_code, 404)
+        self.assertEqual(self.client.post("/expenses/budgets/%d/edit/" % theirs.pk,
+                                          {"category": self.food.pk, "limit": "1"}).status_code, 404)
+        theirs.refresh_from_db()
+        self.assertEqual(theirs.limit, Decimal("100"))
+
+    def test_delete_shows_a_confirmation_and_only_deletes_on_post(self):
+        page = self.client.get("/expenses/budgets/%d/delete/" % self.budget.pk)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Delete the Food budget?")
+        self.assertContains(page, "₹500.00")
+        self.assertTrue(Budget.objects.filter(pk=self.budget.pk).exists())
+        response = self.client.post("/expenses/budgets/%d/delete/" % self.budget.pk)
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(Budget.objects.filter(pk=self.budget.pk).exists())
+
+    def test_delete_keeps_the_expenses(self):
+        Expense.objects.create(user=self.user, amount=Decimal("120"), category="Food",
+                               date=timezone.localdate(), note="kept")
+        self.client.post("/expenses/budgets/%d/delete/" % self.budget.pk)
+        self.assertTrue(Expense.objects.filter(user=self.user, note="kept").exists())
+
+    def test_delete_another_users_budget_is_404(self):
+        theirs = Budget.objects.create(user=self.other, category=self.food, limit=Decimal("100"))
+        self.assertEqual(self.client.get("/expenses/budgets/%d/delete/" % theirs.pk).status_code, 404)
+        self.assertEqual(self.client.post("/expenses/budgets/%d/delete/" % theirs.pk).status_code, 404)
+        self.assertTrue(Budget.objects.filter(pk=theirs.pk).exists())
+
+    def test_budget_pages_need_login(self):
+        self.client.logout()
+        for url in ("/expenses/budgets/%d/edit/" % self.budget.pk,
+                    "/expenses/budgets/%d/delete/" % self.budget.pk):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302)
+            self.assertIn("/accounts/login/", response["Location"])
+
+
+class RootAndFaviconTests(TestCase):
+    """'/' goes to the expense list and every page links the favicon."""
+
+    def test_root_redirects_to_expenses(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/expenses/")
+
+    def test_favicon_ico_redirects_to_the_icon(self):
+        response = self.client.get("/favicon.ico")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("favicon.svg", response["Location"])
+
+    def test_pages_link_the_favicon(self):
+        html = self.client.get("/accounts/login/").content.decode()
+        self.assertIn('rel="icon"', html)
+        self.assertIn("favicon.svg", html)
+
+    def test_favicon_file_exists_in_static(self):
+        from django.contrib.staticfiles import finders
+        self.assertIsNotNone(finders.find("favicon.svg"))
+
+
+class PasswordChangeTemplateTests(TestCase):
+    """The password change pages use the app's own template, not Django admin's."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("pwuser", password="PwPass@123")
+        self.client.force_login(self.user)
+
+    def test_password_change_form_is_the_app_template(self):
+        response = self.client.get("/accounts/password_change/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "registration/password_change_form.html")
+        self.assertEqual(response.templates[0].name, "registration/password_change_form.html")
+        self.assertContains(response, 'class="panel auth-card"')
+        self.assertNotContains(response, 'id="content"')
+
+    def test_password_change_done_is_the_app_template(self):
+        response = self.client.post("/accounts/password_change/", {
+            "old_password": "PwPass@123",
+            "new_password1": "NewPwPass@456",
+            "new_password2": "NewPwPass@456",
+        })
+        self.assertEqual(response.status_code, 302)
+        page = self.client.get(response["Location"])
+        self.assertContains(page, "Your password is updated.")
+        self.assertContains(page, 'class="panel auth-card"')
+        self.assertNotContains(page, 'id="content"')
