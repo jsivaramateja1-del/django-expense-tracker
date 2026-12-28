@@ -299,6 +299,10 @@ dialog.add-dialog::backdrop{background:rgba(23,23,15,.5);}
 .auth-card input[type=text],.auth-card input[type=password],.auth-card input[type=email]{width:100%;padding:.6rem .8rem;border:2px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink);font:inherit;}
 .auth-card .helptext{font-size:.76rem;color:var(--muted);display:block;}
 .auth-card .errorlist{color:var(--danger);font-size:.8rem;font-weight:700;padding-left:18px;}
+
+.pw-wrap{display:flex;align-items:center;gap:8px;}
+.pw-toggle{border:2px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink);font-weight:700;font-size:.78rem;padding:4px 10px;cursor:pointer;white-space:nowrap;}
+.pw-toggle:hover{background:var(--lime);color:var(--solid);}
 </style>
 </head>
 <body>
@@ -498,6 +502,32 @@ dialog.add-dialog::backdrop{background:rgba(23,23,15,.5);}
   }
 
   applyLanguage();
+})();
+</script>
+
+<script>
+/* password show / hide toggle on every password field */
+(function(){
+  function addToggle(inp){
+    if (inp.dataset.pwToggle) return;
+    inp.dataset.pwToggle = "1";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pw-toggle";
+    btn.textContent = "Show";
+    btn.setAttribute("aria-label", "Show or hide password");
+    btn.addEventListener("click", function(){
+      var show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+    });
+    inp.insertAdjacentElement("afterend", btn);
+  }
+  function init(){
+    Array.prototype.forEach.call(document.querySelectorAll('input[type="password"]'), addToggle);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
 })();
 </script>
 </body>

@@ -54,6 +54,12 @@
   --object-tools-bg:#17170f;
   --object-tools-hover-bg:#2b2b1f;
 
+  --message-success-bg:#dff3c8;
+  --message-info-bg:#d9ecff;
+  --message-warning-bg:#fff1c2;
+  --message-error-bg:#ffe1db;
+  --message-debug-bg:#f0ead8;
+
   --font-family-primary:"DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -96,6 +102,12 @@ html[data-theme="dark"]{
   --object-tools-fg:#17170f;
   --object-tools-bg:#c2e85a;
   --object-tools-hover-bg:#d6f276;
+
+  --message-success-bg:#1f5130;
+  --message-info-bg:#1d3f63;
+  --message-warning-bg:#5a4312;
+  --message-error-bg:#5c1f1a;
+  --message-debug-bg:#2a2f26;
 }
 
 #header{background:var(--header-bg); border-bottom:2px solid #17170f;}
@@ -157,7 +169,41 @@ input, textarea, select, .vTextField{
 .login #container{border:2px solid var(--border-color); border-radius:20px; box-shadow:4px 4px 0 var(--border-color); overflow:hidden;}
 .login #header{background:var(--header-bg); border-bottom:2px solid #17170f;}
 .login .submit-row input{border:2px solid var(--border-color);}
+
+/* --- fixes: message contrast, selector widget, multi-select width --- */
+.messagelist li{color:var(--body-fg);}
+.messagelist a{color:inherit; text-decoration:underline;}
+.selector-chosen-title{background:var(--secondary); color:var(--accent);}
+.selector-chosen-title label{color:var(--accent);}
+html[data-theme="dark"] .selector-chosen-title{background:#1a2018;}
+.related-widget-wrapper select[multiple]{min-width:260px; width:100%; max-width:520px; border-radius:10px; padding:4px;}
+.pw-toggle{margin-left:8px; border:2px solid var(--border-color); border-radius:10px; background:var(--body-bg); color:var(--body-fg); font-weight:700; font-size:.78rem; padding:4px 10px; cursor:pointer;}
 </style>
+
+<script>
+(function(){
+  function addToggle(inp){
+    if (inp.dataset.pwToggle) return;
+    inp.dataset.pwToggle = "1";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pw-toggle";
+    btn.textContent = "Show";
+    btn.setAttribute("aria-label", "Show or hide password");
+    btn.addEventListener("click", function(){
+      var show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      btn.textContent = show ? "Hide" : "Show";
+    });
+    inp.insertAdjacentElement("afterend", btn);
+  }
+  function init(){
+    Array.prototype.forEach.call(document.querySelectorAll('input[type="password"]'), addToggle);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+</script>
 {% endblock %}
 
 {% block branding %}
