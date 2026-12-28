@@ -6,6 +6,7 @@ if anything inside raises, everything is rolled back.
 from decimal import Decimal, ROUND_DOWN
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.db import transaction
 
 from .models import Category, Expense, Friend, Income, Share
@@ -19,8 +20,25 @@ STARTER_CATEGORIES = [
 ]
 
 
+OWNER_DELETE_PERMS = ("delete_expense", "delete_income")
+
+
+def grant_owner_permissions(user):
+    """Let a user delete their own expenses and income (Day 17 permission gate).
+
+    The delete views keep @permission_required("expenses.delete_expense" /
+    "expenses.delete_income") and the owner filter. Without this grant a normal
+    user got 403 on their own records.
+    """
+    perms = Permission.objects.filter(
+        content_type__app_label="expenses", codename__in=OWNER_DELETE_PERMS
+    )
+    user.user_permissions.add(*perms)
+
+
 def give_starter_pack(user):
     """Starter categories + welcome income + welcome expense for an existing user."""
+    grant_owner_permissions(user)
     with transaction.atomic():
         for name, icon, color in STARTER_CATEGORIES:
             Category.objects.get_or_create(

@@ -1,6 +1,6 @@
 import calendar
 import csv
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required, permission_required
@@ -10,6 +10,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from .forms import BudgetForm, ExpenseForm, IncomeForm, SplitBillForm
 from .models import Budget, Expense, Income
@@ -19,6 +20,14 @@ MONTH_BUDGET = Decimal("6000")
 BUDGETS = {"Food": Decimal("3000"), "Travel": Decimal("500"), "Bills": Decimal("2500")}
 ICON = {"Food": "🍔", "Travel": "✈️", "Bills": "💡"}
 BG = {"Food": "var(--coral)", "Travel": "var(--sky)", "Bills": "var(--amber)"}
+
+
+def _csv_safe(value):
+    """Stop a spreadsheet from treating a cell as a formula (=, +, -, @, tab, CR)."""
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
 
 
 def inr(value, dec=2):
@@ -44,7 +53,7 @@ def inr(value, dec=2):
 
 def _streak(user):
     dates = set(Expense.objects.filter(user=user).values_list("date", flat=True))
-    d = date.today()
+    d = timezone.localdate()
     if d not in dates:
         d -= timedelta(days=1)
     n = 0
@@ -55,7 +64,7 @@ def _streak(user):
 
 
 def _summary(user):
-    today = date.today()
+    today = timezone.localdate()
     month = Expense.objects.filter(user=user, date__year=today.year, date__month=today.month)
     spent = month.aggregate(t=Sum("amount"))["t"] or Decimal("0")
     by = {c: Decimal("0") for c in BUDGETS}
@@ -138,7 +147,7 @@ def expense_list(request):
     if category:
         qs = qs.filter(category__iexact=category)
     if request.GET.get("month") == "this":
-        today = date.today()
+        today = timezone.localdate()
         qs = qs.filter(date__year=today.year, date__month=today.month)
 
     expenses = []
@@ -229,7 +238,7 @@ def income_list(request):
                         "amount_str": inr(i.amount), "user": i.user.username})
     return render(request, "expenses/income_list.html", {
         "incomes": incomes,
-        "month_label": date.today().strftime("%B %Y"),
+        "month_label": timezone.localdate().strftime("%B %Y"),
     })
 
 
@@ -261,7 +270,7 @@ def budgets(request):
 
 @login_required
 def report(request):
-    today = date.today()
+    today = timezone.localdate()
     month_exp = Expense.objects.filter(user=request.user,
                                        date__year=today.year, date__month=today.month)
     month_inc = Income.objects.filter(user=request.user,
@@ -275,10 +284,15 @@ def report(request):
                    .annotate(total=Sum("amount"), n=Count("id"))
                    .order_by("-total"))
 
+    spent_by_category = {
+        row["category"]: row["t"] or Decimal("0")
+        for row in month_exp.values("category").annotate(t=Sum("amount"))
+    }
+
     alerts = []
     for b in (Budget.objects.filter(user=request.user).select_related("category")
               .filter(category__is_active=True)):
-        spent = month_exp.filter(category=b.category.name).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+        spent = spent_by_category.get(b.category.name, Decimal("0"))
         pct = int(round(float(spent) / float(b.limit) * 100)) if b.limit else 0
         alerts.append({
             "name": b.category.name,
@@ -352,7 +366,7 @@ def income_delete(request, pk):
 @permission_required("expenses.can_export_report", raise_exception=True)
 def report_export(request):
     """Day 17 Level 3 — CSV export, only for users with can_export_report."""
-    today = date.today()
+    today = timezone.localdate()
     qs = (Expense.objects.filter(user=request.user,
                                  date__year=today.year, date__month=today.month)
           .order_by("date"))
@@ -361,7 +375,7 @@ def report_export(request):
     writer = csv.writer(response)
     writer.writerow(["date", "category", "note", "amount"])
     for e in qs:
-        writer.writerow([e.date, e.category, e.note, e.amount])
+        writer.writerow([e.date, _csv_safe(e.category), _csv_safe(e.note), e.amount])
     return response
 
 
@@ -461,6 +475,7 @@ def split_bill(request):
 
 # ---------------- Day 20: API (DRF) ----------------
 
+@login_required
 def api_hello(request):
     """Plain Django JSON — no DRF."""
     return JsonResponse({"app": "Expense Tracker", "day": 20})
@@ -488,7 +503,7 @@ def api_summary(request):
 def api_report(request):
     """Monthly report: /expenses/api/report/?month=2026-12 (default: this month)."""
     month = request.query_params.get("month")
-    today = date.today()
+    today = timezone.localdate()
     if month:
         try:
             year, mon = [int(x) for x in month.split("-")]

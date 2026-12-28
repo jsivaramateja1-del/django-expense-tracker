@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import models
 from django.conf import settings
 from django.core.validators import MinValueValidator
@@ -22,7 +24,9 @@ class Friend(models.Model):
 class Expense(models.Model):
     # CASCADE: expenses are personal — deleting the user should delete their data
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    amount = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0"))]
+    )
     category = models.CharField(max_length=50)
     date = models.DateField()
     note = models.CharField(max_length=200, blank=True)
@@ -74,7 +78,16 @@ class Budget(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     # PROTECT: a category that has a budget must not vanish by accident
     category = models.ForeignKey(Category, on_delete=models.PROTECT)
-    limit = models.DecimalField(max_digits=10, decimal_places=2)
+    limit = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))]
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "category"], name="uniq_budget_user_category"
+            )
+        ]
 
     def __str__(self):
         return f"{self.category.name} · ₹{self.limit}"
@@ -84,7 +97,9 @@ class Share(models.Model):
     """One friend's part of a split expense (Day 14 Level 2)."""
     expense = models.ForeignKey(Expense, on_delete=models.CASCADE)
     friend = models.ForeignKey(Friend, on_delete=models.CASCADE)
-    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    amount = models.DecimalField(
+        max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0"))]
+    )
 
     def __str__(self):
         return f"{self.friend.name} · ₹{self.amount}"

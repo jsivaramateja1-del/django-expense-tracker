@@ -3,6 +3,7 @@ from datetime import date
 from decimal import Decimal
 
 from django import forms
+from django.utils import timezone
 
 from .models import Budget, Category, Expense, Friend, Income
 
@@ -26,7 +27,7 @@ class ExpenseForm(forms.ModelForm):
         """Day 19 Level 3 — no future dates."""
         cleaned = super().clean()
         d = cleaned.get("date")
-        if d and d > date.today():
+        if d and d > timezone.localdate():
             self.add_error("date", "Future date ki expense pettalem")
         return cleaned
 
@@ -49,7 +50,7 @@ class IncomeForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         d = cleaned.get("date")
-        if d and d > date.today():
+        if d and d > timezone.localdate():
             self.add_error("date", "Future date ki income pettalem")
         return cleaned
 
@@ -93,3 +94,9 @@ class SplitBillForm(forms.Form):
         super().__init__(*args, **kwargs)
         if user is not None:
             self.fields["friends"].queryset = Friend.objects.filter(user=user)
+
+    def clean_date(self):
+        d = self.cleaned_data["date"]
+        if d > timezone.localdate():
+            raise forms.ValidationError("Future date ki split pettalem")
+        return d
