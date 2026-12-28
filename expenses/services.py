@@ -39,7 +39,10 @@ def grant_owner_permissions(user):
 
 
 def give_starter_pack(user):
-    """Starter categories + welcome income + welcome expense for an existing user."""
+    """Starter categories + the delete permissions for a new user.
+
+    No sample income or expense is created: new accounts start empty.
+    """
     grant_owner_permissions(user)
     with transaction.atomic():
         for name, icon, color in STARTER_CATEGORIES:
@@ -47,10 +50,6 @@ def give_starter_pack(user):
                 name=name,
                 defaults={"icon": icon, "color": color},
             )
-        Income.objects.create(user=user, amount=0, source="other", date="2026-01-01")
-        Expense.objects.create(
-            user=user, amount=0, category="Welcome", date="2026-01-01", note="First entry"
-        )
 
 
 def create_user_with_starter(username, password):
@@ -58,8 +57,8 @@ def create_user_with_starter(username, password):
 
     Starter pack (Day 14 Level 1):
       - 3 categories (Food, Travel, Bills) — get_or_create, never duplicated
-      - a welcome Income with amount 0
-      - a welcome Expense with amount 0
+      - the delete permissions for the new user
+      (no sample income or expense rows: new accounts start empty)
     After the commit (only then) an "Email sent" message is printed
     using transaction.on_commit (Level 3).
     """

@@ -201,8 +201,10 @@ class SignupStarterTests(TestCase):
         })
         self.assertEqual(response.status_code, 302)
         user = User.objects.get(username="newbie")
-        self.assertTrue(Income.objects.filter(user=user).exists())
-        self.assertTrue(Expense.objects.filter(user=user).exists())
+        # starter categories and permissions, but no ₹0 "Welcome" rows
+        self.assertFalse(Income.objects.filter(user=user).exists())
+        self.assertFalse(Expense.objects.filter(user=user).exists())
+        self.assertTrue(Category.objects.filter(name="Food").exists())
         self.assertTrue(user.has_perm("expenses.delete_expense"))
         self.assertTrue(user.has_perm("expenses.delete_income"))
 
@@ -625,3 +627,36 @@ class SeedCommandTests(TestCase):
         self.assertTrue(Expense.objects.filter(user__username="teja").exists())
         self.assertTrue(Income.objects.filter(user__username="teja").exists())
         self.assertTrue(Budget.objects.filter(user__username="teja").exists())
+
+
+class StarterDataTests(TestCase):
+    """New accounts start empty; existing ₹0 rows are left alone."""
+
+    def test_give_starter_pack_creates_no_rows_for_the_new_user(self):
+        from expenses.services import give_starter_pack
+        user = User.objects.create_user("fresh", password="FreshPass@123")
+        give_starter_pack(user)
+        self.assertEqual(Expense.objects.filter(user=user).count(), 0)
+        self.assertEqual(Income.objects.filter(user=user).count(), 0)
+        self.assertTrue(Category.objects.filter(name__in=["Food", "Travel", "Bills"]).count() >= 1)
+
+    def test_existing_welcome_rows_are_not_deleted(self):
+        from expenses.services import give_starter_pack
+        user = User.objects.create_user("old", password="OldPass@123")
+        old_exp = Expense.objects.create(user=user, amount=0, category="Welcome",
+                                         date="2026-01-01", note="First entry")
+        old_inc = Income.objects.create(user=user, amount=0, source="other", date="2026-01-01")
+        give_starter_pack(user)
+        self.assertTrue(Expense.objects.filter(pk=old_exp.pk).exists())
+        self.assertTrue(Income.objects.filter(pk=old_inc.pk).exists())
+
+    def test_new_signup_sees_an_empty_home_page(self):
+        response = self.client.post("/accounts/signup/", {
+            "username": "emptyhome", "email": "e@example.com", "phone": "",
+            "password1": "StrongPass@123", "password2": "StrongPass@123",
+        })
+        self.assertEqual(response.status_code, 302)
+        page = self.client.get("/expenses/")
+        self.assertEqual(page.context["spent_str"], "₹0.00")
+        self.assertEqual(page.context["shown_count"], 0)
+        self.assertContains(page, "Inka em karchu kaale")
