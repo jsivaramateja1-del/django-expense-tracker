@@ -205,3 +205,178 @@ class SignupStarterTests(TestCase):
         self.assertTrue(Expense.objects.filter(user=user).exists())
         self.assertTrue(user.has_perm("expenses.delete_expense"))
         self.assertTrue(user.has_perm("expenses.delete_income"))
+
+
+class RateLimitTests(TestCase):
+    """Login, admin login, signup and password reset are rate limited per IP."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def tearDown(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def _burst(self, url, data, times):
+        return [self.client.post(url, data).status_code for _ in range(times)]
+
+    def test_login_is_limited(self):
+        codes = self._burst("/accounts/login/", {"username": "nobody", "password": "x"}, 11)
+        self.assertEqual(codes[:10], [200] * 10)
+        self.assertEqual(codes[10], 429)
+
+    def test_admin_login_is_limited(self):
+        codes = self._burst("/admin/login/", {"username": "x", "password": "y"}, 11)
+        self.assertEqual(codes[10], 429)
+
+    def test_signup_is_limited(self):
+        codes = self._burst("/accounts/signup/", {"username": "", "password1": "x", "password2": "y"}, 11)
+        self.assertEqual(codes[10], 429)
+
+    def test_password_reset_is_limited(self):
+        codes = self._burst("/accounts/password_reset/", {"email": "x@example.com"}, 6)
+        self.assertEqual(codes[:5], [302] * 5)
+        self.assertEqual(codes[5], 429)
+
+    def test_successful_login_clears_the_counter(self):
+        from django.core.cache import cache
+        User.objects.create_user("limuser", password="LimPass@123")
+        for _ in range(3):
+            self.client.post("/accounts/login/", {"username": "limuser", "password": "wrong"})
+        self.client.post("/accounts/login/", {"username": "limuser", "password": "LimPass@123"})
+        self.assertIsNone(cache.get("ratelimit:/accounts/login/:127.0.0.1"))
+
+    def test_429_page_is_friendly(self):
+        self._burst("/accounts/login/", {"username": "nobody", "password": "x"}, 11)
+        response = self.client.post("/accounts/login/", {"username": "nobody", "password": "x"})
+        self.assertEqual(response.status_code, 429)
+        self.assertContains(response, "too many attempts", status_code=429)
+        self.assertEqual(response["Retry-After"], "300")
+
+
+class PaginationTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("pager", password="PagerPass@123")
+        for i in range(15):
+            Expense.objects.create(user=self.user, amount=10, category="Food",
+                                   date=timezone.localdate(), note="p%02d" % i)
+        self.client.force_login(self.user)
+
+    def test_first_page_has_ten_and_second_page_five(self):
+        r1 = self.client.get("/expenses/")
+        r2 = self.client.get("/expenses/?page=2")
+        self.assertEqual(len(r1.context["expenses"]), 10)
+        self.assertEqual(len(r2.context["expenses"]), 5)
+        self.assertEqual(r1.context["page_obj"].paginator.num_pages, 2)
+
+    def test_totals_do_not_change_with_the_page(self):
+        r1 = self.client.get("/expenses/")
+        r2 = self.client.get("/expenses/?page=2")
+        for key in ("total_str", "balance_str", "income_total_str", "spent_str"):
+            self.assertEqual(r1.context[key], r2.context[key], key)
+        self.assertEqual(r1.context["total_count"], 15)
+
+    def test_filter_is_kept_in_the_page_links(self):
+        response = self.client.get("/expenses/?category=Food&page=2")
+        self.assertEqual(response.context["page_query"], "category=Food")
+        self.assertContains(response, "category=Food&amp;page=1")
+
+    def test_page_out_of_range_is_not_an_error(self):
+        self.assertEqual(self.client.get("/expenses/?page=99").status_code, 200)
+        self.assertEqual(self.client.get("/expenses/?page=abc").status_code, 200)
+
+
+class MonthBoundaryTests(TestCase):
+    """Month and year boundaries use Asia/Kolkata local dates."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("boundary", password="BoundPass@123")
+        self.client.force_login(self.user)
+        self.dec31 = Expense.objects.create(user=self.user, amount=100, category="Food", date="2026-12-31")
+        self.jan1 = Expense.objects.create(user=self.user, amount=40, category="Food", date="2027-01-01")
+
+    def test_new_year_day_only_counts_january(self):
+        from unittest import mock
+        from datetime import date as _date
+        with mock.patch("expenses.views.timezone.localdate", return_value=_date(2027, 1, 1)):
+            response = self.client.get("/expenses/report/")
+        self.assertEqual(response.context["expense_total_str"], "₹40.00")
+
+    def test_last_day_of_the_year_counts_december(self):
+        from unittest import mock
+        from datetime import date as _date
+        with mock.patch("expenses.views.timezone.localdate", return_value=_date(2026, 12, 31)):
+            response = self.client.get("/expenses/report/")
+        self.assertEqual(response.context["expense_total_str"], "₹100.00")
+
+    def test_list_month_filter_follows_the_local_date(self):
+        from unittest import mock
+        from datetime import date as _date
+        with mock.patch("expenses.views.timezone.localdate", return_value=_date(2027, 1, 1)):
+            response = self.client.get("/expenses/?month=this")
+        self.assertEqual(response.context["shown_count"], 1)
+
+    def test_budget_alert_percentage(self):
+        cat, _ = Category.objects.get_or_create(name="Food", defaults={"icon": "F", "color": "#fff"})
+        Budget.objects.create(user=self.user, category=cat, limit=Decimal("50"))
+        from unittest import mock
+        from datetime import date as _date
+        with mock.patch("expenses.views.timezone.localdate", return_value=_date(2027, 1, 1)):
+            response = self.client.get("/expenses/report/")
+        alert = response.context["alerts"][0]
+        self.assertEqual(alert["pct"], 80)
+        self.assertTrue(alert["warn"])
+        self.assertFalse(alert["over"])
+
+
+class IsolationExtraTests(TestCase):
+    """Friends, shares, budgets and admin access stay inside the owner."""
+
+    def setUp(self):
+        self.alice = User.objects.create_user("alice2", password="AlicePass@123")
+        self.bob = User.objects.create_user("bob2", password="BobPass@123")
+        self.friend_a = Friend.objects.create(user=self.alice, name="Alice friend")
+        self.cat, _ = Category.objects.get_or_create(name="Food", defaults={"icon": "F", "color": "#fff"})
+        Budget.objects.create(user=self.alice, category=self.cat, limit=Decimal("100"))
+        self.client.force_login(self.bob)
+
+    def test_split_with_another_users_friend_is_rejected(self):
+        form = SplitBillForm({"amount": "100", "category": "Food",
+                              "date": timezone.localdate().isoformat(),
+                              "friends": [self.friend_a.pk]}, user=self.bob)
+        self.assertFalse(form.is_valid())
+        self.assertIn("friends", form.errors)
+
+    def test_split_post_with_another_users_friend_creates_nothing(self):
+        Share.objects.all().delete()
+        response = self.client.post("/expenses/split/", {
+            "amount": "100", "category": "Food", "date": timezone.localdate().isoformat(),
+            "friends": [self.friend_a.pk]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Share.objects.count(), 0)
+
+    def test_budgets_page_only_lists_own_budgets(self):
+        response = self.client.get("/expenses/budgets/")
+        self.assertEqual(len(response.context["budgets"]), 0)
+
+    def test_normal_user_cannot_open_admin(self):
+        response = self.client.get("/admin/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/admin/login/", response["Location"])
+
+
+class StaticAssetTests(TestCase):
+    """No third-party CDN links: Bootstrap and the fonts are served locally."""
+
+    def test_login_page_has_no_cdn_links(self):
+        html = self.client.get("/accounts/login/").content.decode()
+        self.assertNotIn("fonts.googleapis", html)
+        self.assertNotIn("jsdelivr", html)
+        self.assertIn("/static/fonts/fonts", html)
+        self.assertIn("/static/vendor/bootstrap.min", html)
+
+    def test_font_and_bootstrap_files_exist(self):
+        from django.contrib.staticfiles import finders
+        self.assertIsNotNone(finders.find("fonts/fonts.css"))
+        self.assertIsNotNone(finders.find("vendor/bootstrap.min.css"))
