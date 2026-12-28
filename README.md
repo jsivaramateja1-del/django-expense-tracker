@@ -55,3 +55,41 @@ to check query counts.
 ## UI demo
 
 Open `ui/expense-tracker-ui-demo.html` in a browser — no server needed.
+
+## Security notes
+
+- **Rate limiting** — `users/ratelimit.py` counts POST attempts per path + IP in Django's cache:
+
+  | Path | Limit |
+  |---|---|
+  | `/accounts/login/` | 10 attempts / 5 min |
+  | `/admin/login/` | 10 attempts / 5 min |
+  | `/accounts/signup/` | 10 attempts / 5 min |
+  | `/accounts/password_reset/` | 5 attempts / 10 min |
+
+  Over the limit the app returns `429` with a `Retry-After` header. A successful login or signup
+  clears the counter.
+  The default cache is **LocMemCache**: the counter lives inside each worker process, so with
+  several gunicorn workers every worker counts on its own, and a restart wipes the counters.
+  For a real limit across workers/servers point `CACHES` at Redis or Memcached. The IP is
+  `REMOTE_ADDR` (no `X-Forwarded-For`, which a client can fake).
+- **Secrets** come from the environment (see the table above); `.env` is ignored by Git.
+- **Static files** — Bootstrap CSS and the three web fonts are served from `expenses/static/`
+  (`vendor/`, `fonts/`); the pages load no third-party CDN.
+- **CSV export** escapes cells that start with `=`, `+`, `-`, `@`, tab or CR.
+
+## Tests
+
+```bash
+set DJANGO_DEBUG=1
+python manage.py test
+```
+
+42 tests: access control (cross-user 404/403, own delete, API), calculations (inr, totals,
+split shares, month boundaries in Asia/Kolkata), validation, CSV escaping, rate limiting,
+pagination, isolation for friends/shares/budgets, local static assets.
+
+## Deploy
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — environment variables, `migrate`,
+`grant_delete_perms`, `collectstatic`, `check --deploy` and rollback.
