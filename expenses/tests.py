@@ -1210,7 +1210,7 @@ class Day21ApiTests(TestCase):
     def test_list_returns_only_my_expenses_as_json(self):
         r = self.client.get("/api/expenses/")
         self.assertEqual(r.status_code, 200)
-        rows = r.json()
+        rows = r.json()["results"]          # Day 23: the list is paginated
         self.assertEqual(len(rows), 1)
         row = rows[0]
         self.assertEqual(row["id"], self.expense.pk)
@@ -1287,7 +1287,7 @@ class Day21ApiTests(TestCase):
                               date=self.today)
         r = self.client.get("/api/incomes/")
         self.assertEqual(r.status_code, 200)
-        rows = r.json()
+        rows = r.json()["results"]          # Day 23: the list is paginated
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["amount"], "5000.00")
         self.assertEqual(rows[0]["source"], "salary")
@@ -1347,7 +1347,7 @@ class Day22ViewSetTests(TestCase):
             self.assertIn(name, body)
 
     def test_list_shows_only_my_expenses(self):
-        rows = self.client.get("/api/expenses/").json()
+        rows = self.client.get("/api/expenses/").json()["results"]
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["note"], "mine")
 
@@ -1400,7 +1400,7 @@ class Day22ViewSetTests(TestCase):
     def test_income_viewset_crud_and_isolation(self):
         Income.objects.create(user=self.user, amount=Decimal("5000"), source="salary", date=self.today)
         Income.objects.create(user=self.other, amount=Decimal("7777"), source="gift", date=self.today)
-        rows = self.client.get("/api/incomes/").json()
+        rows = self.client.get("/api/incomes/").json()["results"]
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["amount"], "5000.00")
 
@@ -1427,7 +1427,7 @@ class Day22ViewSetTests(TestCase):
     def test_categories_are_read_only(self):
         r = self.client.get("/api/categories/")
         self.assertEqual(r.status_code, 200)
-        self.assertIn("Food", [c["name"] for c in r.json()])
+        self.assertIn("Food", [c["name"] for c in r.json()["results"]])
         self.assertEqual(self.client.post("/api/categories/", {
             "name": "X", "icon": "x", "color": "#000000"},
             content_type="application/json").status_code, 405)
@@ -1440,7 +1440,7 @@ class Day22ViewSetTests(TestCase):
         self.assertEqual(r.json()["category"], "Food")
 
         Budget.objects.create(user=self.other, category=self.food, limit=Decimal("50"))
-        rows = self.client.get("/api/budgets/").json()
+        rows = self.client.get("/api/budgets/").json()["results"]
         self.assertEqual(len(rows), 1)
         self.assertEqual(self.client.patch("/api/budgets/%d/" % budget_id, {"limit": "1500"},
                                            content_type="application/json").status_code, 200)
@@ -1469,3 +1469,71 @@ class Day22ViewSetTests(TestCase):
     def test_summary_action_needs_login(self):
         self.client.logout()
         self.assertIn(self.client.get("/api/expenses/summary/").status_code, (401, 403))
+
+
+class Day23PaginationTests(TestCase):
+    """Day 23 — DRF pagination (global PAGE_SIZE 5) and the HTML list pager."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("pguser", password="PgPass@123")
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+        Expense.objects.bulk_create([
+            Expense(user=self.user, amount=50 + i, category="Food", date=self.today, note="e%d" % i)
+            for i in range(12)
+        ])
+        Income.objects.bulk_create([
+            Income(user=self.user, amount=100 + i, source="salary", date=self.today) for i in range(12)
+        ])
+
+    def test_settings_have_both_keys(self):
+        from django.conf import settings
+        rf = settings.REST_FRAMEWORK
+        self.assertEqual(rf["PAGE_SIZE"], 5)
+        self.assertEqual(rf["DEFAULT_PAGINATION_CLASS"], "rest_framework.pagination.PageNumberPagination")
+
+    def test_expenses_list_is_paginated(self):
+        body = self.client.get("/api/expenses/").json()
+        self.assertEqual(body["count"], 12)
+        self.assertEqual(len(body["results"]), 5)
+        self.assertIsNone(body["previous"])
+        self.assertIn("page=2", body["next"])
+
+    def test_page_two_gives_the_next_five(self):
+        p1 = self.client.get("/api/expenses/").json()["results"]
+        p2 = self.client.get("/api/expenses/?page=2").json()["results"]
+        self.assertEqual(len(p2), 5)
+        ids1 = {r["id"] for r in p1}
+        ids2 = {r["id"] for r in p2}
+        self.assertFalse(ids1 & ids2)              # no row appears on both pages
+
+    def test_page_out_of_range_is_404(self):
+        self.assertEqual(self.client.get("/api/expenses/?page=999").status_code, 404)
+
+    def test_incomes_are_paginated_too(self):
+        body = self.client.get("/api/incomes/").json()
+        self.assertEqual(body["count"], 12)
+        self.assertEqual(len(body["results"]), 5)
+        self.assertIn("page=2", body["next"])
+
+    def test_level3_limit_offset_style(self):
+        body = self.client.get("/api/incomes/?paginate=offset&limit=3&offset=3").json()
+        self.assertEqual(body["count"], 12)
+        self.assertEqual(len(body["results"]), 3)
+
+    def test_level3_cursor_style(self):
+        body = self.client.get("/api/incomes/?paginate=cursor").json()
+        self.assertEqual(len(body["results"]), 5)
+        self.assertNotIn("count", body)            # cursor pagination has no total
+        self.assertTrue(body["next"])
+        page2 = self.client.get(body["next"]).json()
+        self.assertEqual(len(page2["results"]), 5)
+
+    def test_html_list_pager_with_category_filter(self):
+        html = self.client.get("/expenses/?category=Food&page=2").content.decode()
+        self.assertIn("Page 2 of 2", html)
+        self.assertIn("category=Food", html)       # the filter survives in the pager links
+        self.assertIn("category=Food&amp;page=1", html)
+
+    def test_html_pagination_is_ten_per_page(self):
+        self.assertEqual(self.client.get("/expenses/").context["page_obj"].paginator.per_page, 10)

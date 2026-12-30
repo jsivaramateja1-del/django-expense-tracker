@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from .forms import BudgetForm, ExpenseForm, FriendForm, IncomeForm, SplitBillForm
 from .models import Budget, Category, Expense, Friend, Income, Share
+from .pagination import IncomeCursorPagination, IncomeLimitOffsetPagination
 from .serializers import (
     BudgetSerializer,
     CategorySerializer,
@@ -836,10 +837,27 @@ class ExpenseViewSet(viewsets.ModelViewSet):
 
 
 class IncomeViewSet(viewsets.ModelViewSet):
-    """Day 22 Level 1 — the same full CRUD for income."""
+    """Day 22 Level 1 — the same full CRUD for income.
+
+    Day 23: paginated like every list (global PAGE_SIZE 5). Add ?paginate=offset
+    or ?paginate=cursor to try the other two pagination styles (Level 3).
+    """
 
     serializer_class = IncomeSerializer
     permission_classes = [IsAuthenticated]
+
+    @property
+    def paginator(self):
+        """DRF has no get_paginator hook — the paginator is built here instead."""
+        if not hasattr(self, "_paginator"):
+            style = self.request.query_params.get("paginate") if self.request else None
+            if style == "offset":
+                self._paginator = IncomeLimitOffsetPagination()
+            elif style == "cursor":
+                self._paginator = IncomeCursorPagination()
+            else:
+                self._paginator = self.pagination_class()
+        return self._paginator
 
     def get_queryset(self):
         return Income.objects.filter(user=self.request.user).order_by("-date")
