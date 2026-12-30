@@ -50,14 +50,14 @@ class AccessControlTests(TestCase):
         self.assertEqual(user_totals(self.bob)["total_expense"], Decimal("0"))
 
     def test_api_only_returns_own_data(self):
-        response = self.client.get("/expenses/api/summary/")
+        response = self.client.get("/api/expenses/summary/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["total_expense"], 0)
         self.assertEqual(response.json()["user"], "bob")
 
     def test_anonymous_is_redirected(self):
         self.client.logout()
-        for url in ("/expenses/", "/expenses/add/", "/expenses/report/", "/expenses/api/summary/"):
+        for url in ("/expenses/", "/expenses/add/", "/expenses/report/", "/api/expenses/summary/"):
             response = self.client.get(url)
             self.assertIn(response.status_code, (302, 401, 403), url)
 
@@ -542,7 +542,7 @@ class SplitShareTests(TestCase):
 
     def test_report_and_api_count_only_my_share(self):
         self.assertEqual(self.client.get("/expenses/report/").context["expense_total_str"], "₹33.33")
-        api = self.client.get("/expenses/api/summary/").json()
+        api = self.client.get("/api/expenses/summary/").json()
         self.assertEqual(Decimal(str(api["total_expense"])), Decimal("33.33"))
         self.assertEqual(api["count"], 1)
 
@@ -929,7 +929,7 @@ class HeaderThemeToggleTests(TestCase):
             self.assertIn('id="peThemeBtn"', html, url)
             self.assertEqual(html.count('id="peThemeBtn"'), 1, url)
         self.client.force_login(self.user)
-        html = self.client.get("/expenses/api/summary/", HTTP_ACCEPT="text/html").content.decode()
+        html = self.client.get("/api/expenses/summary/", HTTP_ACCEPT="text/html").content.decode()
         self.assertIn('id="peThemeBtn"', html)
         self.assertEqual(html.count('id="peThemeBtn"'), 1)
 
@@ -1086,7 +1086,7 @@ class Day21ApiTests(TestCase):
                                date=self.today, note="not mine")
 
     def test_list_returns_only_my_expenses_as_json(self):
-        r = self.client.get("/expenses/api/expenses/")
+        r = self.client.get("/api/expenses/")
         self.assertEqual(r.status_code, 200)
         rows = r.json()
         self.assertEqual(len(rows), 1)
@@ -1101,11 +1101,11 @@ class Day21ApiTests(TestCase):
 
     def test_list_needs_login(self):
         self.client.logout()
-        r = self.client.get("/expenses/api/expenses/")
+        r = self.client.get("/api/expenses/")
         self.assertIn(r.status_code, (401, 403))
 
     def test_create_returns_201_and_sets_the_user(self):
-        r = self.client.post("/expenses/api/expenses/", {
+        r = self.client.post("/api/expenses/", {
             "amount": "349", "category": "Food", "date": str(self.today), "note": "Swiggy",
         }, content_type="application/json")
         self.assertEqual(r.status_code, 201)
@@ -1115,7 +1115,7 @@ class Day21ApiTests(TestCase):
         self.assertEqual(created.amount, Decimal("349"))
 
     def test_username_in_the_json_cannot_be_spoofed(self):
-        r = self.client.post("/expenses/api/expenses/", {
+        r = self.client.post("/api/expenses/", {
             "amount": "10", "category": "Food", "date": str(self.today),
             "note": "spoof", "username": "apiother", "user": self.other.pk,
         }, content_type="application/json")
@@ -1124,7 +1124,7 @@ class Day21ApiTests(TestCase):
         self.assertEqual(r.json()["username"], "apiuser")
 
     def test_negative_amount_is_400(self):
-        r = self.client.post("/expenses/api/expenses/", {
+        r = self.client.post("/api/expenses/", {
             "amount": "-500", "category": "Food", "date": str(self.today),
         }, content_type="application/json")
         self.assertEqual(r.status_code, 400)
@@ -1132,25 +1132,25 @@ class Day21ApiTests(TestCase):
 
     def test_future_date_is_400(self):
         future = self.today + timedelta(days=5)
-        r = self.client.post("/expenses/api/expenses/", {
+        r = self.client.post("/api/expenses/", {
             "amount": "50", "category": "Food", "date": str(future),
         }, content_type="application/json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("Future date", str(r.json()))
 
     def test_is_big_true_for_1000_and_above(self):
-        r = self.client.post("/expenses/api/expenses/", {
+        r = self.client.post("/api/expenses/", {
             "amount": "1000", "category": "Bills", "date": str(self.today), "note": "big",
         }, content_type="application/json")
         self.assertEqual(r.status_code, 201)
         self.assertTrue(r.json()["is_big"])
-        r2 = self.client.post("/expenses/api/expenses/", {
+        r2 = self.client.post("/api/expenses/", {
             "amount": "999.99", "category": "Bills", "date": str(self.today), "note": "small",
         }, content_type="application/json")
         self.assertFalse(r2.json()["is_big"])
 
     def test_missing_fields_are_400(self):
-        r = self.client.post("/expenses/api/expenses/", {"note": "only a note"},
+        r = self.client.post("/api/expenses/", {"note": "only a note"},
                              content_type="application/json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("amount", r.json())
@@ -1163,7 +1163,7 @@ class Day21ApiTests(TestCase):
                               date=self.today)
         Income.objects.create(user=self.other, amount=Decimal("7777"), source="gift",
                               date=self.today)
-        r = self.client.get("/expenses/api/incomes/")
+        r = self.client.get("/api/incomes/")
         self.assertEqual(r.status_code, 200)
         rows = r.json()
         self.assertEqual(len(rows), 1)
@@ -1171,21 +1171,21 @@ class Day21ApiTests(TestCase):
         self.assertEqual(rows[0]["source"], "salary")
         self.assertEqual(rows[0]["username"], "apiuser")
 
-        created = self.client.post("/expenses/api/incomes/", {
+        created = self.client.post("/api/incomes/", {
             "amount": "1200", "source": "freelance", "date": str(self.today),
         }, content_type="application/json")
         self.assertEqual(created.status_code, 201)
         self.assertEqual(Income.objects.filter(user=self.user).count(), 2)
 
     def test_income_negative_amount_is_400(self):
-        r = self.client.post("/expenses/api/incomes/", {
+        r = self.client.post("/api/incomes/", {
             "amount": "-5", "source": "salary", "date": str(self.today),
         }, content_type="application/json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("Amount positive ga undali", str(r.json()["amount"]))
 
     def test_income_future_date_is_400(self):
-        r = self.client.post("/expenses/api/incomes/", {
+        r = self.client.post("/api/incomes/", {
             "amount": "100", "source": "gift", "date": str(self.today + timedelta(days=3)),
         }, content_type="application/json")
         self.assertEqual(r.status_code, 400)
@@ -1200,3 +1200,150 @@ class Day21ApiTests(TestCase):
                 self.assertNotIn(bad, names)
             self.assertIn("id", names)
             self.assertIn("amount", names)
+
+
+class Day22ViewSetTests(TestCase):
+    """Day 22 — ModelViewSet + router: full CRUD, and every user sees only their own rows."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("vsuser", password="VsPass@123")
+        self.other = User.objects.create_user("vsother", password="VsPass@123")
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+        self.food, _ = Category.objects.get_or_create(
+            name="Food", defaults={"icon": "🍔", "color": "#ff6b4a"})
+        self.mine = Expense.objects.create(user=self.user, amount=Decimal("250"),
+                                           category="Food", date=self.today, note="mine")
+        self.theirs = Expense.objects.create(user=self.other, amount=Decimal("999"),
+                                             category="Food", date=self.today, note="theirs")
+
+    def test_api_root_lists_every_route(self):
+        r = self.client.get("/api/")
+        self.assertEqual(r.status_code, 200)
+        body = r.content.decode()
+        for name in ("expenses", "incomes", "categories", "budgets"):
+            self.assertIn(name, body)
+
+    def test_list_shows_only_my_expenses(self):
+        rows = self.client.get("/api/expenses/").json()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["note"], "mine")
+
+    def test_retrieve_own_and_404_for_other_user(self):
+        self.assertEqual(self.client.get("/api/expenses/%d/" % self.mine.pk).status_code, 200)
+        self.assertEqual(self.client.get("/api/expenses/%d/" % self.theirs.pk).status_code, 404)
+
+    def test_create_sets_the_user(self):
+        r = self.client.post("/api/expenses/", {
+            "amount": "120", "category": "Food", "date": str(self.today), "note": "new"},
+            content_type="application/json")
+        self.assertEqual(r.status_code, 201)
+        self.assertEqual(Expense.objects.get(note="new").user, self.user)
+
+    def test_put_updates_and_patch_updates_partly(self):
+        r = self.client.put("/api/expenses/%d/" % self.mine.pk, {
+            "amount": "300", "category": "Food", "date": str(self.today), "note": "mine"},
+            content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.mine.refresh_from_db()
+        self.assertEqual(self.mine.amount, Decimal("300"))
+
+        r2 = self.client.patch("/api/expenses/%d/" % self.mine.pk, {"note": "patched"},
+                               content_type="application/json")
+        self.assertEqual(r2.status_code, 200)
+        self.mine.refresh_from_db()
+        self.assertEqual(self.mine.note, "patched")
+
+    def test_delete_removes_the_row(self):
+        r = self.client.delete("/api/expenses/%d/" % self.mine.pk)
+        self.assertEqual(r.status_code, 204)
+        self.assertFalse(Expense.objects.filter(pk=self.mine.pk).exists())
+
+    def test_update_and_delete_other_users_expense_is_404(self):
+        self.assertEqual(self.client.patch("/api/expenses/%d/" % self.theirs.pk,
+                                           {"note": "hack"}, content_type="application/json").status_code, 404)
+        self.assertEqual(self.client.delete("/api/expenses/%d/" % self.theirs.pk).status_code, 404)
+        self.assertTrue(Expense.objects.filter(pk=self.theirs.pk).exists())
+
+    def test_anonymous_is_blocked(self):
+        self.client.logout()
+        self.assertIn(self.client.get("/api/expenses/").status_code, (401, 403))
+
+    def test_old_function_views_are_gone(self):
+        self.assertEqual(self.client.get("/expenses/api/expenses/").status_code, 404)
+        self.assertEqual(self.client.get("/expenses/api/summary/").status_code, 404)
+
+    # ---- Level 1: incomes ----
+
+    def test_income_viewset_crud_and_isolation(self):
+        Income.objects.create(user=self.user, amount=Decimal("5000"), source="salary", date=self.today)
+        Income.objects.create(user=self.other, amount=Decimal("7777"), source="gift", date=self.today)
+        rows = self.client.get("/api/incomes/").json()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["amount"], "5000.00")
+
+        r = self.client.post("/api/incomes/", {
+            "amount": "1000", "source": "freelance", "date": str(self.today)},
+            content_type="application/json")
+        self.assertEqual(r.status_code, 201)
+        new_id = r.json()["id"]
+        self.assertEqual(self.client.patch("/api/incomes/%d/" % new_id, {"amount": "1200"},
+                                           content_type="application/json").status_code, 200)
+        self.assertEqual(self.client.delete("/api/incomes/%d/" % new_id).status_code, 204)
+
+        theirs = Income.objects.get(user=self.other)
+        self.assertEqual(self.client.get("/api/incomes/%d/" % theirs.pk).status_code, 404)
+
+    def test_income_negative_amount_is_400(self):
+        r = self.client.post("/api/incomes/", {
+            "amount": "-5", "source": "salary", "date": str(self.today)},
+            content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+
+    # ---- Level 2: categories (read only) + budgets (CRUD) ----
+
+    def test_categories_are_read_only(self):
+        r = self.client.get("/api/categories/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Food", [c["name"] for c in r.json()])
+        self.assertEqual(self.client.post("/api/categories/", {
+            "name": "X", "icon": "x", "color": "#000000"},
+            content_type="application/json").status_code, 405)
+
+    def test_budgets_crud_and_isolation(self):
+        r = self.client.post("/api/budgets/", {"category": "Food", "limit": "1000"},
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 201)
+        budget_id = r.json()["id"]
+        self.assertEqual(r.json()["category"], "Food")
+
+        Budget.objects.create(user=self.other, category=self.food, limit=Decimal("50"))
+        rows = self.client.get("/api/budgets/").json()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(self.client.patch("/api/budgets/%d/" % budget_id, {"limit": "1500"},
+                                           content_type="application/json").status_code, 200)
+        self.assertEqual(self.client.delete("/api/budgets/%d/" % budget_id).status_code, 204)
+
+        theirs = Budget.objects.get(user=self.other)
+        self.assertEqual(self.client.get("/api/budgets/%d/" % theirs.pk).status_code, 404)
+
+    def test_budget_negative_limit_is_400(self):
+        r = self.client.post("/api/budgets/", {"category": "Food", "limit": "-10"},
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+
+    # ---- Level 3: the summary action ----
+
+    def test_summary_action_lives_on_the_viewset(self):
+        r = self.client.get("/api/expenses/summary/")
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertEqual(body["user"], "vsuser")
+        self.assertEqual(Decimal(str(body["total_expense"])), Decimal("250"))
+        self.assertEqual(body["count"], 1)
+        for key in ("total", "total_income", "balance"):
+            self.assertIn(key, body)
+
+    def test_summary_action_needs_login(self):
+        self.client.logout()
+        self.assertIn(self.client.get("/api/expenses/summary/").status_code, (401, 403))

@@ -9,7 +9,7 @@ that would expose every model field (see Day 21 Step 3: password hashes).
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Expense, Income
+from .models import Budget, Category, Expense, Income
 
 
 def _check_not_future(attrs, instance):
@@ -67,3 +67,30 @@ class IncomeSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         return _check_not_future(attrs, self.instance)
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    """Day 22 Level 2 — categories are shared by everyone, so they are read only."""
+
+    class Meta:
+        model = Category
+        fields = ["id", "name", "icon", "color"]
+
+
+class BudgetSerializer(serializers.ModelSerializer):
+    """Day 22 Level 2 — my budgets, full CRUD. The category is sent by name."""
+
+    category = serializers.SlugRelatedField(
+        slug_field="name", queryset=Category.objects.filter(is_active=True)
+    )
+    limit = serializers.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        model = Budget
+        fields = ["id", "category", "limit"]
+        read_only_fields = ["id"]
+
+    def validate_limit(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Limit positive ga undali")
+        return value
