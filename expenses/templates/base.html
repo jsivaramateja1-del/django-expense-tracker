@@ -382,8 +382,8 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
       spentWord: "spent", budgetFoot: "of {amt} budget", noBudgetNote: "No budget yet — add one",
       tinyMonth: "this month", tinyBudget: "{amt} budget", tinyLimit: "{amt} limit", topLeft: "{name} left", tinyStreak: "days in a row",
       tSpent: "Spent", tLeft: "Left this month", tFood: "Food left", tStreak: "Logging streak",
-      streakVal: "{n} days",
-      leftNote: "{left} left this month ÷ {days} days",
+      streakVal: {one: "{n} day", other: "{n} days"},
+      leftNote: {one: "{left} left this month ÷ 1 day", other: "{left} left this month ÷ {n} days"},
       overNote: "Over by {amt} this month",
       whereTitle: "Where it went", pctMonth: "{p}% of the month",
       recentTitle: "Recent expenses",
@@ -418,8 +418,8 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
       spentWord: "karchu ayyindi", budgetFoot: "{amt} budget lo", noBudgetNote: "Inka budget ledu — okati add cheyyi",
       tinyMonth: "ee nela", tinyBudget: "{amt} budget", tinyLimit: "{amt} limit", topLeft: "{name} migilindi", tinyStreak: "roju rojuki",
       tSpent: "Karchu", tLeft: "Nela lo migilindi", tFood: "Food migilindi", tStreak: "Streak",
-      streakVal: "Keka! {n} rojulu",
-      leftNote: "Ee nela inka {left} undi ÷ {days} rojulu",
+      streakVal: {one: "Keka! 1 roju", other: "Keka! {n} rojulu"},
+      leftNote: {one: "Ee nela inka {left} undi ÷ 1 roju", other: "Ee nela inka {left} undi ÷ {n} rojulu"},
       overNote: "Budget daatindi — over by {amt}",
       whereTitle: "Paisal ekkadiki poyayi?", pctMonth: "{p}% ee nela di",
       recentTitle: "Recent karchulu",
@@ -445,6 +445,10 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
   function t(key, vars){
     var pack = TEXT[lang] || TEXT.en;
     var s = (pack[key] !== undefined) ? pack[key] : (TEXT.en[key] !== undefined ? TEXT.en[key] : key);
+    if (s && typeof s === "object") {              /* plural: {one, other} */
+      var n = (vars && vars.n !== undefined) ? Number(vars.n) : 1;
+      s = (n === 1) ? s.one : s.other;
+    }
     if (vars) s = String(s).replace(/\{(\w+)\}/g, function(_, k){ return vars[k] !== undefined ? vars[k] : ""; });
     return s;
   }
@@ -490,7 +494,7 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
       var kind = sn.getAttribute("data-kind");
       if (kind === "over") sn.textContent = t("overNote", {amt: sn.getAttribute("data-over-amt")});
       else if (kind === "none") sn.textContent = t("noBudgetNote");
-      else sn.textContent = t("leftNote", {left: sn.getAttribute("data-left"), days: sn.getAttribute("data-days")});
+      else sn.textContent = t("leftNote", {left: sn.getAttribute("data-left"), n: sn.getAttribute("data-days"), days: sn.getAttribute("data-days")});
     }
     Array.prototype.forEach.call(document.querySelectorAll("[data-budget-foot]"), function(el){
       el.textContent = t("budgetFoot", {amt: el.getAttribute("data-amt")});

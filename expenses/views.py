@@ -206,7 +206,7 @@ def _summary(user):
         "over": over,
         "over_str": inr(spent - total_budget) if over else "",
         "streak": streak,
-        "streak_line": "Keka! %d rojulu" % streak,
+        "streak_line": ("Keka! 1 roju" if streak == 1 else "Keka! %d rojulu" % streak),
         "cats": _category_cards(spend_by, spent, budgets),
         "rows": bars,
     }
@@ -289,7 +289,7 @@ def expense_list(request):
         "note_kind": "none" if not ctx["has_budget"] else ("over" if ctx["over"] else "left"),
         "note": ("Inka budget ledu — okati add cheyyi") if not ctx["has_budget"]
                 else (("Budget daatindi — over by %s" % ctx["over_str"]) if ctx["over"]
-                      else ("Ee nela inka %s undi ÷ %d rojulu" % (ctx["left_str"], ctx["days_left"]))),
+                      else ("Ee nela inka %s undi ÷ %s" % (ctx["left_str"], "1 roju" if ctx["days_left"] == 1 else "%d rojulu" % ctx["days_left"]))),
         "buddy_line": "Inka budget ledu — okati add cheyandi" if not ctx["has_budget"] else "Mastu paisal unnai",
         "undo_toast": request.GET.get("undo") == "1" and "undo_expense" in request.session,
     })

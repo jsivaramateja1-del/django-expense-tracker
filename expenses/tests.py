@@ -481,6 +481,21 @@ class BudgetDrivenHomeTests(TestCase):
         self.assertEqual(ctx["rows"][0]["spent_str"], "₹250.00")
         self.assertEqual(ctx["rows"][0]["pct"], 25)
 
+    def test_streak_plural_for_one_day(self):
+        Expense.objects.create(user=self.user, amount=100, category="Food", date=timezone.localdate())
+        ctx = self._home()
+        self.assertEqual(ctx["streak"], 1)
+        self.assertEqual(ctx["streak_line"], "Keka! 1 roju")
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn('data-streak="1"', html)
+        self.assertIn("Keka! 1 roju", html)
+
+    def test_streak_plural_for_more_days(self):
+        for off in (0, 1):
+            Expense.objects.create(user=self.user, amount=100, category="Food",
+                                   date=timezone.localdate() - timedelta(days=off))
+        self.assertEqual(self._home()["streak_line"], "Keka! 2 rojulu")
+
     def test_no_budget_asks_for_a_budget_not_plenty_of_money(self):
         ctx = self._home()
         self.assertEqual(ctx["mood"], "none")
