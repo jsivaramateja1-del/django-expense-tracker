@@ -135,6 +135,7 @@ TEXT = {
 
         # ---- moods (bubble lines) ----
         "moods": {
+            "none": ["No budget yet — add one", "Set a budget to see your daily average", "Add a budget to start tracking"],
             "happy": ["Plenty of money left", "Looking good this month", "Nice pace, keep it up"],
             "worried": ["Getting a bit tight", "Watch the small spends", "Halfway there, go easy"],
             "shocked": ["Money is running out!", "Almost at the limit", "Easy now, few days left"],
@@ -286,6 +287,7 @@ TEXT = {
 
         # ---- moods (bubble lines) ----
         "moods": {
+            "none": ["Inka budget ledu — okati add cheyandi", "Budget pettandi, appudu lekka chudandi", "Budget add cheste daily average kanipistundi"],
             "happy": ["Mastu paisal unnai", "Inka chala undi", "Super mama, continue chey"],
             "worried": ["Konchem choosko mama", "Jara pailam mama", "Chinna karchulu thakkuva chey"],
             "shocked": ["Paisal ayipothunnai!", "Inka konni rojulu pettuko", "Jara aapuko mama"],

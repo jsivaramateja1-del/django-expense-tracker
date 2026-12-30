@@ -7,14 +7,21 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, Sum
 from django.http import HttpResponse, JsonResponse
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework import status, viewsets
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from .forms import BudgetForm, ExpenseForm, FriendForm, IncomeForm, SplitBillForm
-from .models import Budget, Expense, Friend, Income, Share
+from .models import Budget, Category, Expense, Friend, Income, Share
+from .serializers import (
+    BudgetSerializer,
+    CategorySerializer,
+    ExpenseSerializer,
+    IncomeSerializer,
+)
 from .services import split_expense, with_my_share
 
 EXPENSES_PER_PAGE = 10
@@ -154,7 +161,7 @@ def _summary(user):
 
     over = has_budget and spent > total_budget
     if not has_budget:
-        mood = "happy"
+        mood = "none"          # no budget yet -> ask for one, do not say "plenty of money"
     elif over:
         mood = "over"
     elif pct_left > 50:
@@ -199,7 +206,7 @@ def _summary(user):
         "over": over,
         "over_str": inr(spent - total_budget) if over else "",
         "streak": streak,
-        "streak_line": "Keka! %d rojulu" % streak,
+        "streak_line": ("Keka! 1 roju" if streak == 1 else "Keka! %d rojulu" % streak),
         "cats": _category_cards(spend_by, spent, budgets),
         "rows": bars,
     }
@@ -303,8 +310,8 @@ def expense_list(request):
         "note_kind": "none" if not ctx["has_budget"] else ("over" if ctx["over"] else "left"),
         "note": ("Inka budget ledu — okati add cheyyi") if not ctx["has_budget"]
                 else (("Budget daatindi — over by %s" % ctx["over_str"]) if ctx["over"]
-                      else ("Ee nela inka %s undi ÷ %d rojulu" % (ctx["left_str"], ctx["days_left"]))),
-        "buddy_line": "Mastu paisal unnai",
+                      else ("Ee nela inka %s undi ÷ %s" % (ctx["left_str"], "1 roju" if ctx["days_left"] == 1 else "%d rojulu" % ctx["days_left"]))),
+        "buddy_line": "Inka budget ledu — okati add cheyandi" if not ctx["has_budget"] else "Mastu paisal unnai",
         "undo_toast": request.GET.get("undo") == "1" and "undo_expense" in request.session,
         "meme": _home_meme(request, ctx, mine.count()),
     })
@@ -758,23 +765,6 @@ def api_hello(request):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
-def api_summary(request):
-    """Summary of your expenses, income and balance."""
-    qs = with_my_share(Expense.objects.filter(user=request.user))
-    data = qs.aggregate(total=Sum("my_share"), count=Count("id"))
-    totals = user_totals(request.user)
-    return Response({
-        "user": request.user.username,
-        "total": _money(data["total"]),
-        "count": data["count"],
-        "total_income": _money(totals["total_income"]),
-        "total_expense": _money(totals["total_expense"]),
-        "balance": _money(totals["balance"]),
-    })
-
-
-@api_view(["GET"])
-@permission_classes([IsAuthenticated])
 def api_report(request):
     """Monthly report: /expenses/api/report/?month=2026-12 (default: this month)."""
     month = request.query_params.get("month")
@@ -811,3 +801,69 @@ def api_report(request):
         ],
     })
 
+
+# ---------------- Day 22: ViewSets + router (full CRUD) ----------------
+
+class ExpenseViewSet(viewsets.ModelViewSet):
+    """list, create, retrieve, update, partial_update, destroy — all in one class.
+
+    get_queryset filters by the logged-in user, so another user's pk is a 404.
+    """
+
+    serializer_class = ExpenseSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Expense.objects.filter(user=self.request.user).order_by("-date")
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    @action(detail=False, methods=["get"])
+    def summary(self, request):
+        """Day 22 Level 3 — Day 20's api_summary moved into the ViewSet."""
+        qs = with_my_share(Expense.objects.filter(user=request.user))
+        data = qs.aggregate(total=Sum("my_share"), count=Count("id"))
+        totals = user_totals(request.user)
+        return Response({
+            "user": request.user.username,
+            "total": _money(data["total"]),
+            "count": data["count"],
+            "total_income": _money(totals["total_income"]),
+            "total_expense": _money(totals["total_expense"]),
+            "balance": _money(totals["balance"]),
+        })
+
+
+class IncomeViewSet(viewsets.ModelViewSet):
+    """Day 22 Level 1 — the same full CRUD for income."""
+
+    serializer_class = IncomeSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Income.objects.filter(user=self.request.user).order_by("-date")
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
+    """Day 22 Level 2 — categories are the same for everyone: read only."""
+
+    serializer_class = CategorySerializer
+    permission_classes = [IsAuthenticated]
+    queryset = Category.objects.filter(is_active=True).order_by("name")
+
+
+class BudgetViewSet(viewsets.ModelViewSet):
+    """Day 22 Level 2 — my budgets, full CRUD, filtered to my own rows."""
+
+    serializer_class = BudgetSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return Budget.objects.filter(user=self.request.user).select_related("category")
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)

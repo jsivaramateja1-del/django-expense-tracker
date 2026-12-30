@@ -11,7 +11,6 @@ urlpatterns = [
     path("report/", views.report),
     path("report/export/", views.report_export),
     path("api/hello/", views.api_hello),
-    path("api/summary/", views.api_summary),
     path("api/report/", views.api_report),
     path("add/", views.expense_create),
     path("undo-delete/", views.expense_undo_delete),
