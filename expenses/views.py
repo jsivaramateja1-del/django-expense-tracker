@@ -161,7 +161,7 @@ def _summary(user):
 
     over = has_budget and spent > total_budget
     if not has_budget:
-        mood = "happy"
+        mood = "none"          # no budget yet -> ask for one, do not say "plenty of money"
     elif over:
         mood = "over"
     elif pct_left > 50:
@@ -290,7 +290,7 @@ def expense_list(request):
         "note": ("Inka budget ledu — okati add cheyyi") if not ctx["has_budget"]
                 else (("Budget daatindi — over by %s" % ctx["over_str"]) if ctx["over"]
                       else ("Ee nela inka %s undi ÷ %d rojulu" % (ctx["left_str"], ctx["days_left"]))),
-        "buddy_line": "Mastu paisal unnai",
+        "buddy_line": "Inka budget ledu — okati add cheyandi" if not ctx["has_budget"] else "Mastu paisal unnai",
         "undo_toast": request.GET.get("undo") == "1" and "undo_expense" in request.session,
     })
     return render(request, "expenses/expense_list.html", ctx)

@@ -126,6 +126,7 @@ a{color:inherit;text-decoration:none;}
 .piggy{width:118px;height:100px;flex:0 0 auto;cursor:pointer;}
 .piggy .mood{display:none;}
 .piggy[data-mood="happy"] .m-happy{display:block;}
+.piggy[data-mood="none"] .m-happy{display:block;}
 .piggy[data-mood="worried"] .m-worried{display:block;}
 .piggy[data-mood="shocked"] .m-shocked{display:block;}
 
@@ -392,6 +393,7 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
       detailDate: "Date", detailNote: "Note", back: "← Back",
       incomeTitle: "My Income", incomeEmpty: "No income yet",
       moods: {
+        none: ["No budget yet — add one", "Set a budget to see your daily average", "Add a budget to start tracking"],
         happy: ["Plenty of money left", "Looking good this month", "Nice pace, keep it up"],
         worried: ["Getting a bit tight", "Watch the small spends", "Halfway there, go easy"],
         shocked: ["Money is running out!", "Almost at the limit", "Easy now, few days left"],
@@ -427,6 +429,7 @@ html[data-theme="dark"] .hl::after{bottom:-4px;height:12%;opacity:.9;}
       detailDate: "Date", detailNote: "Note", back: "← Back",
       incomeTitle: "My Income", incomeEmpty: "Inka income levu",
       moods: {
+        none: ["Inka budget ledu — okati add cheyandi", "Budget pettandi, appudu lekka chudandi", "Budget add cheste daily average kanipistundi"],
         happy: ["Mastu paisal unnai", "Inka chala undi", "Super mama, continue chey"],
         worried: ["Konchem choosko mama", "Jara pailam mama", "Chinna karchulu thakkuva chey"],
         shocked: ["Paisal ayipothunnai!", "Inka konni rojulu pettuko", "Jara aapuko mama"],

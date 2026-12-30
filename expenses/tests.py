@@ -481,6 +481,15 @@ class BudgetDrivenHomeTests(TestCase):
         self.assertEqual(ctx["rows"][0]["spent_str"], "₹250.00")
         self.assertEqual(ctx["rows"][0]["pct"], 25)
 
+    def test_no_budget_asks_for_a_budget_not_plenty_of_money(self):
+        ctx = self._home()
+        self.assertEqual(ctx["mood"], "none")
+        self.assertNotEqual(ctx["buddy_line"], "Mastu paisal unnai")
+        self.assertIn("budget", ctx["buddy_line"].lower())
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn('data-mood="none"', html)
+        self.assertIn("Inka budget ledu", html)
+
     def test_mood_follows_the_users_budget(self):
         Budget.objects.create(user=self.user, category=self.food, limit=Decimal("1000"))
         Expense.objects.create(user=self.user, amount=900, category="Food", date=timezone.localdate())
