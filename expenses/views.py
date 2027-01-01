@@ -1,14 +1,16 @@
 import calendar
 import csv
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Max, Sum
 from django.http import HttpResponse, JsonResponse
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,6 +18,7 @@ from django.utils import timezone
 
 from .forms import BudgetForm, ExpenseForm, FriendForm, IncomeForm, SplitBillForm
 from .models import Budget, Category, Expense, Friend, Income, Share
+from .filters import ExpenseFilter
 from .pagination import IncomeCursorPagination, IncomeLimitOffsetPagination
 from .serializers import (
     BudgetSerializer,
@@ -258,9 +261,28 @@ def expense_list(request):
     category = request.GET.get("category")
     if category:
         qs = qs.filter(category__iexact=category)
-    if request.GET.get("month") == "this":
+    month = request.GET.get("month")
+    if month == "this":
         today = timezone.localdate()
         qs = qs.filter(date__year=today.year, date__month=today.month)
+    elif month:
+        try:                                   # YYYY-MM from <input type="month">
+            year, mon = month.split("-")
+            qs = qs.filter(date__year=int(year), date__month=int(mon))
+        except (ValueError, TypeError):
+            month = ""
+    min_amt = request.GET.get("min", "").strip()
+    max_amt = request.GET.get("max", "").strip()
+    try:
+        if min_amt:
+            qs = qs.filter(amount__gte=Decimal(min_amt))
+    except InvalidOperation:
+        min_amt = ""
+    try:
+        if max_amt:
+            qs = qs.filter(amount__lte=Decimal(max_amt))
+    except InvalidOperation:
+        max_amt = ""
 
     expenses = []
     for e in qs:
@@ -308,6 +330,10 @@ def expense_list(request):
         "total_count": mine.count(),
         "category": category or "",
         "month_this": request.GET.get("month") == "this",
+        "month_value": month if month != "this" else "",
+        "min_value": min_amt,
+        "max_value": max_amt,
+        "all_categories": Category.objects.filter(is_active=True).order_by("name"),
         "note_kind": "none" if not ctx["has_budget"] else ("over" if ctx["over"] else "left"),
         "note": ("Inka budget ledu — okati add cheyyi") if not ctx["has_budget"]
                 else (("Budget daatindi — over by %s" % ctx["over_str"]) if ctx["over"]
@@ -813,9 +839,17 @@ class ExpenseViewSet(viewsets.ModelViewSet):
 
     serializer_class = ExpenseSerializer
     permission_classes = [IsAuthenticated]
+    # Day 24 — filtering, search and ordering all happen in the database (WHERE / ORDER BY)
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = ExpenseFilter          # + date_from / date_to (Level 3)
+    search_fields = ["note", "category", "tags__name"]   # tags too (Level 3)
+    ordering_fields = ["date", "amount"]
 
     def get_queryset(self):
-        return Expense.objects.filter(user=self.request.user).order_by("-date")
+        qs = Expense.objects.filter(user=self.request.user).order_by("-date")
+        if self.request.query_params.get("search"):
+            qs = qs.distinct()          # tags__name is a join -> no duplicate rows
+        return qs
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -845,6 +879,15 @@ class IncomeViewSet(viewsets.ModelViewSet):
 
     serializer_class = IncomeSerializer
     permission_classes = [IsAuthenticated]
+    # Day 24 Level 1 — the same three tools on income
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_fields = {
+        "source": ["exact"],
+        "date": ["exact", "month", "year"],
+        "amount": ["gte", "lte"],
+    }
+    search_fields = ["source"]
+    ordering_fields = ["date", "amount"]
 
     @property
     def paginator(self):

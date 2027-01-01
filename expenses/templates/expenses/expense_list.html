@@ -163,6 +163,26 @@
     <a class="chip" href="/expenses/split/" data-i18n="filterSplit">Split a bill</a>
   </div>
 
+  <form class="filter-form" method="get" action="/expenses/">
+    <label class="f" for="ff-cat"><span data-i18n="filterCategory">Category</span>
+      <select id="ff-cat" name="category">
+        <option value="" data-i18n="filterAll">All</option>
+        {% for c in all_categories %}<option value="{{ c.name }}"{% if category == c.name %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="f" for="ff-month"><span data-i18n="filterMonthPick">Month</span>
+      <input id="ff-month" type="month" name="month" value="{{ month_value }}">
+    </label>
+    <label class="f" for="ff-min"><span data-i18n="filterMin">Min ₹</span>
+      <input id="ff-min" type="number" name="min" min="0" step="1" value="{{ min_value }}" placeholder="0">
+    </label>
+    <label class="f" for="ff-max"><span data-i18n="filterMax">Max ₹</span>
+      <input id="ff-max" type="number" name="max" min="0" step="1" value="{{ max_value }}" placeholder="10000">
+    </label>
+    <button class="btn btn-ink" type="submit" data-i18n="filterApply">Filter</button>
+    <a class="btn" href="/expenses/" data-i18n="filterClear">Clear</a>
+  </form>
+
   <div class="exp-list">
     {% for e in expenses %}
     <div class="exp-item">

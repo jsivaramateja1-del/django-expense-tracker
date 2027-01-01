@@ -1537,3 +1537,90 @@ class Day23PaginationTests(TestCase):
 
     def test_html_pagination_is_ten_per_page(self):
         self.assertEqual(self.client.get("/expenses/").context["page_obj"].paginator.per_page, 10)
+
+
+class Day24FilterTests(TestCase):
+    """Day 24 — django-filter, search and ordering in the API; filter form on the HTML list."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("fuser", password="FPass@123")
+        self.other = User.objects.create_user("fother", password="FPass@123")
+        self.client.force_login(self.user)
+        t = timezone.localdate()
+        self.today = t
+        self.last_month = (t.replace(day=1) - timedelta(days=1)).replace(day=1)
+        self.e1 = Expense.objects.create(user=self.user, amount=250, category="Food", date=t, note="Swiggy lunch")
+        self.e2 = Expense.objects.create(user=self.user, amount=1200, category="Travel", date=self.last_month, note="train ticket")
+        self.e3 = Expense.objects.create(user=self.user, amount=80, category="Food", date=self.last_month, note="chai")
+        Expense.objects.create(user=self.other, amount=999, category="Food", date=t, note="not mine")
+        tag = Tag.objects.create(name="Office")
+        self.e1.tags.add(tag)
+        Income.objects.create(user=self.user, amount=5000, source="salary", date=t)
+        Income.objects.create(user=self.user, amount=800, source="gift", date=self.last_month)
+
+    def _results(self, url):
+        return self.client.get(url).json()["results"]
+
+    def test_filter_by_category(self):
+        rows = self._results("/api/expenses/?category=Food")
+        self.assertEqual({r["id"] for r in rows}, {self.e1.pk, self.e3.pk})
+
+    def test_filter_by_date_month(self):
+        rows = self._results("/api/expenses/?date__month=%d" % self.last_month.month)
+        self.assertEqual({r["id"] for r in rows}, {self.e2.pk, self.e3.pk})
+
+    def test_filter_by_amount_gte(self):
+        rows = self._results("/api/expenses/?amount__gte=1000")
+        self.assertEqual([r["id"] for r in rows], [self.e2.pk])
+
+    def test_search_in_note(self):
+        rows = self._results("/api/expenses/?search=swiggy")
+        self.assertEqual([r["id"] for r in rows], [self.e1.pk])
+
+    def test_search_by_tag_name_without_duplicates(self):
+        rows = self._results("/api/expenses/?search=Office")
+        self.assertEqual([r["id"] for r in rows], [self.e1.pk])
+
+    def test_ordering_by_amount(self):
+        desc = [r["id"] for r in self._results("/api/expenses/?ordering=-amount")]
+        self.assertEqual(desc[0], self.e2.pk)
+        asc = [r["id"] for r in self._results("/api/expenses/?ordering=amount")]
+        self.assertEqual(asc[0], self.e3.pk)
+
+    def test_combined_filters(self):
+        rows = self._results("/api/expenses/?category=Food&ordering=-amount")
+        self.assertEqual([r["id"] for r in rows], [self.e1.pk, self.e3.pk])
+
+    def test_date_range_filter_level3(self):
+        rows = self._results("/api/expenses/?date_from=%s&date_to=%s" % (self.today, self.today))
+        self.assertEqual([r["id"] for r in rows], [self.e1.pk])
+
+    def test_filters_stay_inside_my_data(self):
+        self.assertEqual(self.client.get("/api/expenses/?category=Food").json()["count"], 2)
+
+    def test_filter_and_pagination_together(self):
+        body = self.client.get("/api/expenses/?category=Food").json()
+        self.assertEqual(body["count"], 2)
+        self.assertIsNone(body["next"])
+
+    def test_income_filters_search_ordering(self):
+        rows = self._results("/api/incomes/?ordering=-amount")
+        self.assertEqual([r["amount"] for r in rows], ["5000.00", "800.00"])
+        self.assertEqual(self._results("/api/incomes/?search=salary")[0]["source"], "salary")
+        rows = self._results("/api/incomes/?date__month=%d" % self.last_month.month)
+        self.assertEqual([r["source"] for r in rows], ["gift"])
+
+    def test_html_filter_form_is_on_the_page(self):
+        html = self.client.get("/expenses/").content.decode()
+        for field in ('name="category"', 'name="month"', 'name="min"', 'name="max"'):
+            self.assertIn(field, html)
+
+    def test_html_filter_form_filters_the_list(self):
+        month = "%d-%02d" % (self.today.year, self.today.month)
+        r = self.client.get("/expenses/?category=Food&month=%s&min=100&max=300" % month)
+        rows = r.context["expenses"]
+        self.assertEqual([row["pk"] for row in rows], [self.e1.pk])
+
+    def test_html_amount_range_only(self):
+        rows = self.client.get("/expenses/?min=1000").context["expenses"]
+        self.assertEqual([row["pk"] for row in rows], [self.e2.pk])
