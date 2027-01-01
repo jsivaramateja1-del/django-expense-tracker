@@ -31,7 +31,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Expense
-        fields = ["id", "amount", "category", "date", "note", "tags", "username", "is_big"]
+        fields = ["id", "amount", "category", "date", "note", "tags", "username", "is_big", "client_id"]
         read_only_fields = ["id"]
 
     def validate_amount(self, value):
@@ -57,7 +57,7 @@ class IncomeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Income
-        fields = ["id", "amount", "source", "date", "username"]
+        fields = ["id", "amount", "source", "date", "username", "client_id"]
         read_only_fields = ["id"]
 
     def validate_amount(self, value):

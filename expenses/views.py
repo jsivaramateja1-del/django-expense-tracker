@@ -831,7 +831,26 @@ def api_report(request):
 
 # ---------------- Day 22: ViewSets + router (full CRUD) ----------------
 
-class ExpenseViewSet(viewsets.ModelViewSet):
+class IdempotentCreateMixin:
+    """Day 25 Level 3 — a retried POST is safe.
+
+    POST /api/expenses/?idempotent=1 with a client_id that already exists does
+    not create a second row: it updates the existing one and answers 200.
+    """
+
+    def create(self, request, *args, **kwargs):
+        cid = request.data.get("client_id")
+        if cid and request.query_params.get("idempotent") == "1":
+            existing = self.get_queryset().filter(client_id=cid).first()
+            if existing:
+                serializer = self.get_serializer(existing, data=request.data, partial=True)
+                serializer.is_valid(raise_exception=True)
+                serializer.save()
+                return Response(serializer.data, status=status.HTTP_200_OK)
+        return super().create(request, *args, **kwargs)
+
+
+class ExpenseViewSet(IdempotentCreateMixin, viewsets.ModelViewSet):
     """list, create, retrieve, update, partial_update, destroy — all in one class.
 
     get_queryset filters by the logged-in user, so another user's pk is a 404.
@@ -870,7 +889,7 @@ class ExpenseViewSet(viewsets.ModelViewSet):
         })
 
 
-class IncomeViewSet(viewsets.ModelViewSet):
+class IncomeViewSet(IdempotentCreateMixin, viewsets.ModelViewSet):
     """Day 22 Level 1 — the same full CRUD for income.
 
     Day 23: paginated like every list (global PAGE_SIZE 5). Add ?paginate=offset

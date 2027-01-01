@@ -32,6 +32,10 @@ class Expense(models.Model):
     note = models.CharField(max_length=200, blank=True)
     tags = models.ManyToManyField(Tag, blank=True)
     split_with = models.ManyToManyField(Friend, blank=True)
+    # Day 25 — the client's own id (UUID). unique=True = a database UNIQUE constraint,
+    # so a retried POST on a slow network cannot save the same expense twice.
+    # null=True keeps the old rows valid (NULLs are not compared by UNIQUE).
+    client_id = models.UUIDField(unique=True, null=True, blank=True)
 
     class Meta:
         # Day 17 Level 3 — custom permission
@@ -56,6 +60,8 @@ class Income(models.Model):
     )
     source = models.CharField(max_length=20, choices=SOURCE_CHOICES)
     date = models.DateField()
+    # Day 25 Level 1 — the same guard for income
+    client_id = models.UUIDField(unique=True, null=True, blank=True)
 
     def __str__(self):
         return f"{self.source} · ₹{self.amount}"

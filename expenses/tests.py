@@ -1624,3 +1624,87 @@ class Day24FilterTests(TestCase):
     def test_html_amount_range_only(self):
         rows = self.client.get("/expenses/?min=1000").context["expenses"]
         self.assertEqual([row["pk"] for row in rows], [self.e2.pk])
+
+
+class Day25ClientIdTests(TestCase):
+    """Day 25 — client_id + UNIQUE constraint stops a duplicate save (retry-safe API)."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("ciduser", password="CidPass@123")
+        self.client.force_login(self.user)
+        self.today = timezone.localdate()
+        self.cid = "8c1e2f0a-4b7d-4e2a-9f3b-1a2b3c4d5e6f"
+
+    def _body(self, **extra):
+        body = {"client_id": self.cid, "amount": "450", "category": "Food",
+                "date": str(self.today), "note": "Swiggy"}
+        body.update(extra)
+        return body
+
+    def test_database_rejects_a_second_row_with_the_same_client_id(self):
+        from django.db import IntegrityError, transaction
+        Expense.objects.create(user=self.user, client_id=self.cid, amount=450,
+                               category="Food", date=self.today)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Expense.objects.create(user=self.user, client_id=self.cid, amount=450,
+                                       category="Food", date=self.today)
+        self.assertEqual(Expense.objects.filter(client_id=self.cid).count(), 1)
+
+    def test_get_or_create_makes_a_retry_safe(self):
+        e1, created1 = Expense.objects.get_or_create(
+            client_id=self.cid,
+            defaults={"user": self.user, "amount": 450, "category": "Food", "date": self.today})
+        e2, created2 = Expense.objects.get_or_create(
+            client_id=self.cid,
+            defaults={"user": self.user, "amount": 450, "category": "Food", "date": self.today})
+        self.assertTrue(created1)
+        self.assertFalse(created2)
+        self.assertEqual(e1.pk, e2.pk)
+        self.assertEqual(Expense.objects.filter(client_id=self.cid).count(), 1)
+
+    def test_api_first_post_is_201_second_is_400(self):
+        r1 = self.client.post("/api/expenses/", self._body(), content_type="application/json")
+        self.assertEqual(r1.status_code, 201)
+        self.assertEqual(r1.json()["client_id"], self.cid)
+        r2 = self.client.post("/api/expenses/", self._body(), content_type="application/json")
+        self.assertEqual(r2.status_code, 400)
+        self.assertIn("already exists", str(r2.json()["client_id"]).lower())
+        self.assertEqual(Expense.objects.filter(client_id=self.cid).count(), 1)
+
+    def test_post_without_client_id_still_works(self):
+        r = self.client.post("/api/expenses/", {
+            "amount": "120", "category": "Food", "date": str(self.today)},
+            content_type="application/json")
+        self.assertEqual(r.status_code, 201)
+        self.assertIsNone(r.json()["client_id"])
+
+    def test_income_client_id_duplicate_is_400(self):
+        body = {"client_id": self.cid, "amount": "5000", "source": "salary",
+                "date": str(self.today)}
+        self.assertEqual(self.client.post("/api/incomes/", body,
+                                          content_type="application/json").status_code, 201)
+        self.assertEqual(self.client.post("/api/incomes/", body,
+                                          content_type="application/json").status_code, 400)
+        self.assertEqual(Income.objects.filter(client_id=self.cid).count(), 1)
+
+    def test_level3_idempotent_mode_updates_instead_of_failing(self):
+        first = self.client.post("/api/expenses/?idempotent=1", self._body(),
+                                 content_type="application/json")
+        self.assertEqual(first.status_code, 201)
+        pk = first.json()["id"]
+        again = self.client.post("/api/expenses/?idempotent=1",
+                                 self._body(amount="499", note="Swiggy fixed"),
+                                 content_type="application/json")
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(again.json()["id"], pk)
+        self.assertEqual(again.json()["amount"], "499.00")
+        self.assertEqual(Expense.objects.filter(client_id=self.cid).count(), 1)
+
+    def test_budget_is_unique_per_user_and_category_at_database_level(self):
+        from django.db import IntegrityError, transaction
+        cat, _ = Category.objects.get_or_create(name="Food", defaults={"icon": "🍔", "color": "#ff6b4a"})
+        Budget.objects.create(user=self.user, category=cat, limit=Decimal("1000"))
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Budget.objects.create(user=self.user, category=cat, limit=Decimal("2000"))
