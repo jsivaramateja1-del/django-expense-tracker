@@ -1,7 +1,8 @@
 from decimal import Decimal
 
-from django.db import models
 from django.conf import settings
+from django.db import models
+from django.utils import timezone
 from django.core.validators import MinValueValidator
 
 
@@ -28,7 +29,9 @@ class Expense(models.Model):
         max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0"))]
     )
     category = models.CharField(max_length=50)
-    date = models.DateField()
+    # Day 26 — default=timezone.localdate (no brackets!): Django calls it per new row,
+    # so a new expense is dated "today" in TIME_ZONE (IST), not in UTC.
+    date = models.DateField(default=timezone.localdate)
     note = models.CharField(max_length=200, blank=True)
     tags = models.ManyToManyField(Tag, blank=True)
     split_with = models.ManyToManyField(Friend, blank=True)
@@ -36,6 +39,8 @@ class Expense(models.Model):
     # so a retried POST on a slow network cannot save the same expense twice.
     # null=True keeps the old rows valid (NULLs are not compared by UNIQUE).
     client_id = models.UUIDField(unique=True, null=True, blank=True)
+    # Day 26 Level 2 — when the row was really created (UTC aware), for "2 hours ago"
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
 
     class Meta:
         # Day 17 Level 3 — custom permission
@@ -59,7 +64,7 @@ class Income(models.Model):
         max_digits=10, decimal_places=2, validators=[MinValueValidator(0)]
     )
     source = models.CharField(max_length=20, choices=SOURCE_CHOICES)
-    date = models.DateField()
+    date = models.DateField(default=timezone.localdate)   # Day 26 Level 1
     # Day 25 Level 1 — the same guard for income
     client_id = models.UUIDField(unique=True, null=True, blank=True)
 

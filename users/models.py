@@ -16,3 +16,5 @@ class User(AbstractUser):
         max_digits=10, decimal_places=2, null=True, blank=True
     )
     currency = models.CharField(max_length=5, default="INR")
+    # Day 26 Level 3 — the user's own timezone (a zoneinfo key)
+    timezone = models.CharField(max_length=40, default="Asia/Kolkata")

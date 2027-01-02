@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load humanize %}
 {% block title %}Paisal Eda? — Karchulu{% endblock %}
 {% block content %}
 
@@ -189,7 +190,7 @@
       <span class="exp-emo" style="background:{{ e.bg }}">{{ e.icon }}</span>
       <div class="exp-main">
         <div class="exp-note">{{ e.note|default:"—" }}</div>
-        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }} · <span data-i18n-tpl="byUser" data-name="{{ e.user }}">by {{ e.user }}</span> {% for t in e.tags %}#{{ t }} {% endfor %}{% if e.is_split %} · <span data-i18n-tpl="splitShareMeta" data-amt="{{ e.my_share }}">split · my share {{ e.my_share }}</span>{% endif %}</div>
+        <div class="exp-meta">{{ e.date|date:"j M" }} · {{ e.category }} · <span data-i18n-tpl="byUser" data-name="{{ e.user }}">by {{ e.user }}</span> {% for t in e.tags %}#{{ t }} {% endfor %}{% if e.is_split %} · <span data-i18n-tpl="splitShareMeta" data-amt="{{ e.my_share }}">split · my share {{ e.my_share }}</span>{% endif %} · <span class="exp-ago">{{ e.created_at|naturaltime }}</span></div>
 
       </div>
       <span class="exp-amt">{{ e.amount }}</span>

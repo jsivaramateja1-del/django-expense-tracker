@@ -291,6 +291,7 @@ def expense_list(request):
             "category": e.category,
             "note": e.note,
             "date": e.date,
+            "created_at": e.created_at,
             "amount": inr(e.amount),
             "my_share": inr(e.my_share),
             "is_split": e.friends_total > 0,

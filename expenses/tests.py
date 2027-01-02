@@ -1708,3 +1708,71 @@ class Day25ClientIdTests(TestCase):
         with self.assertRaises(IntegrityError):
             with transaction.atomic():
                 Budget.objects.create(user=self.user, category=cat, limit=Decimal("2000"))
+
+
+class Day26TimezoneTests(TestCase):
+    """Day 26 — UTC storage, IST display; localdate defaults; per-user timezone."""
+
+    def setUp(self):
+        self.user = User.objects.create_user("tzuser", password="TzPass@123")
+        self.client.force_login(self.user)
+
+    def test_settings_use_kolkata_and_utc_storage(self):
+        from django.conf import settings
+        self.assertEqual(settings.TIME_ZONE, "Asia/Kolkata")
+        self.assertTrue(settings.USE_TZ)
+
+    def test_no_naive_datetime_calls_in_the_app_code(self):
+        import glob
+        import os
+        from django.conf import settings
+        base = str(settings.BASE_DIR)
+        files = glob.glob(os.path.join(base, "expenses", "*.py")) + \
+            glob.glob(os.path.join(base, "users", "*.py"))
+        for path in files:
+            if path.endswith("tests.py"):
+                continue
+            src = open(path, encoding="utf-8").read()
+            self.assertNotIn("date.today()", src, path)
+            self.assertNotIn("datetime.now()", src, path)
+
+    def test_new_expense_gets_todays_local_date_by_default(self):
+        e = Expense.objects.create(user=self.user, amount=100, category="Food")
+        self.assertEqual(e.date, timezone.localdate())
+
+    def test_new_income_gets_todays_local_date_by_default(self):
+        i = Income.objects.create(user=self.user, amount=5000, source="salary")
+        self.assertEqual(i.date, timezone.localdate())
+
+    def test_created_at_is_set_and_list_shows_relative_time(self):
+        e = Expense.objects.create(user=self.user, amount=100, category="Food", note="x")
+        self.assertIsNotNone(e.created_at)
+        html = self.client.get("/expenses/").content.decode()
+        self.assertIn("exp-ago", html)
+        self.assertIn("now", html)          # naturaltime for a row just created
+
+    def test_user_timezone_defaults_to_kolkata(self):
+        self.assertEqual(self.user.timezone, "Asia/Kolkata")
+
+    def test_middleware_activates_the_users_timezone_for_the_request(self):
+        from django.utils import timezone as dj_tz
+        self.user.timezone = "America/New_York"
+        self.user.save()
+        seen = {}
+
+        from django.urls import path as _path
+        from django.http import HttpResponse
+        from django.test import override_settings
+
+        def probe(request):
+            seen["tz"] = str(dj_tz.get_current_timezone())
+            return HttpResponse("ok")
+
+        import tracker.urls as root_urls
+        with override_settings(ROOT_URLCONF=type("U", (), {
+            "urlpatterns": list(root_urls.urlpatterns) + [_path("tz-probe/", probe)],
+            "handler404": root_urls.handler404 if hasattr(root_urls, "handler404") else None,
+        })):
+            self.client.get("/tz-probe/")
+        self.assertEqual(seen["tz"], "America/New_York")
+        self.assertEqual(str(dj_tz.get_current_timezone()), "Asia/Kolkata")  # deactivated after
